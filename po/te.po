@@ -1,0 +1,212 @@
+# Telugu translation for atomix.
+# Copyright (C) 2026 atomix's COPYRIGHT HOLDER
+# This file is distributed under the same license as the atomix package.
+# Aryan Karamtoth <akaramtoth@gnome.org>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: atomix main\n"
+"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/atomix/issues\n"
+"POT-Creation-Date: 2026-10-06 21:01+0000\n"
+"PO-Revision-Date: 2026-12-01 09:15+0530\n"
+"Last-Translator: Aryan Karamtoth <akaramtoth@gnome.org>\n"
+"Language-Team: GNOME Telugu Localisation Team <l10n-te@lists.fsci.in>\n"
+"Language: te\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Gtranslator 50.0\n"
+
+#: data/org.gnome.Atomix.desktop.in:2 data/org.gnome.Atomix.metainfo.xml.in:8
+#: src/main.c:119 src/main.c:683
+msgid "Atomix"
+msgstr "ఆటామిక్స్"
+
+#: data/org.gnome.Atomix.desktop.in:3
+msgid "Molecule puzzle game"
+msgstr "మాలిక్యూల్ పజిల్ గేమ్"
+
+#: data/org.gnome.Atomix.desktop.in:4 src/main.c:122
+msgid "A puzzle game about atoms and molecules"
+msgstr "అణువులు మరియు మాలిక్యూల్స్ గురించి ఒక పజిల్ గేమ్"
+
+#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
+#: data/org.gnome.Atomix.desktop.in:13
+msgid "GNOME;game;logic;puzzle;atoms;molecules;sokoban;"
+msgstr "GNOME;game;logic;puzzle;atoms;molecules;sokoban;"
+
+#: data/org.gnome.Atomix.metainfo.xml.in:9
+msgid "Build molecules out of single atoms"
+msgstr "విడి అణువులను ఉపయోగించి మాలిక్యూల్స్‌ను నిర్మించండి"
+
+#: data/org.gnome.Atomix.metainfo.xml.in:11
+msgid ""
+"Atomix is a puzzle game where your goal is to assemble molecules from "
+"compound atoms by moving them on the playfield. However, atoms don’t just "
+"move wherever you want to move them to, they slide until they hit either a "
+"wall or another atom."
+msgstr ""
+"అటామిక్స్ అనేది ఒక పజిల్ గేమ్. ఇక్కడ మీ లక్ష్యం ఏమిటంటే, ఆట స్థలంలో ఉన్న సంయుక్త అణువులను "
+"కదిలించడం ద్వారా మాలిక్యూల్స్‌ను నిర్మించడం. అయితే, ఇక్కడి అణువులు మీరు ఎక్కడికి కదలాలనుకుంటున్నారో "
+"అక్కడికే వెళ్లవు; బదులుగా అవి గోడ లేదా మరొక అణువని తాకే వరకు జారిపోతాయి"
+
+#: data/org.gnome.Atomix.metainfo.xml.in:17
+msgid ""
+"Try to build the molecules as fast as you can on each level to earn a higher "
+"score."
+msgstr "ఎక్కువ స్కోర్‌ను పొందడానికి, ప్రతి స్థాయిలో వీలైనంత త్వరగా మాలిక్యూల్స్‌ని నిర్మించడానికి ప్రయత్నించండి"
+
+#: data/org.gnome.Atomix.metainfo.xml.in:28
+msgid "The GNOME Project"
+msgstr "ది GNOME ప్రాజెక్ట్"
+
+#: data/level/aceticacid.atomix.xml.in:2
+msgid "Acetic Acid"
+msgstr "ఆసిటిక్ యాసిడ్"
+
+#: data/level/acetone.atomix.xml.in:2
+msgid "Acetone"
+msgstr "ఆసిటోన్"
+
+#: data/level/butanol.atomix.xml.in:2
+msgid "Butanol"
+msgstr "బ్యుటనాల్"
+
+#: data/level/cyclobutane.atomix.xml.in:2
+msgid "Cyclobutane"
+msgstr "సైక్లోబ్యూటేన్"
+
+#: data/level/dimethylether.atomix.xml.in:2
+msgid "Dimethyl Ether"
+msgstr "డైమిథైల్ ఈథర్"
+
+#: data/level/ethanal.atomix.xml.in:2
+msgid "Ethanal"
+msgstr "ఇథనాల్"
+
+#: data/level/ethane.atomix.xml.in:2
+msgid "Ethane"
+msgstr "ఇథేన్"
+
+#: data/level/ethanol.atomix.xml.in:2
+msgid "Ethanol"
+msgstr "ఇథనాల్"
+
+#: data/level/ethylene.atomix.xml.in:2
+msgid "Ethylene"
+msgstr "ఇథిలీన్"
+
+#: data/level/glycerin.atomix.xml.in:2
+msgid "Glycerin"
+msgstr "గ్లిసరిన్"
+
+#: data/level/lactic-acid.atomix.xml.in:2
+msgid "Lactic Acid"
+msgstr "లాక్టిక్ యాసిడ్"
+
+#: data/level/methanal.atomix.xml.in:2
+msgid "Methanal"
+msgstr "మిథనాల్"
+
+#: data/level/methane.atomix.xml.in:2
+msgid "Methane"
+msgstr "మీథేన్"
+
+#: data/level/methanol.atomix.xml.in:2
+msgid "Methanol"
+msgstr "మిథనాల్"
+
+#: data/level/propanal.atomix.xml.in:2
+msgid "Propanal"
+msgstr "ప్రొపనాల్"
+
+#: data/level/propylene.atomix.xml.in:2
+msgid "Propylene"
+msgstr "ప్రొపైలీన్"
+
+#: data/level/pyran.atomix.xml.in:2
+msgid "Pyran"
+msgstr "పైరాన్"
+
+#: data/level/transbutylen.atomix.xml.in:2
+msgid "Trans Butylen"
+msgstr "ట్రాన్స్ బ్యూటిలీన్"
+
+#: data/level/water.atomix.xml.in:2
+msgid "Water"
+msgstr "వాటర్"
+
+#: data/ui/interface.ui:99
+msgid "Level:"
+msgstr "దశ:"
+
+#: data/ui/interface.ui:111
+msgid "Molecule:"
+msgstr "మాలిక్యూల్:"
+
+#: data/ui/interface.ui:123
+msgid "Formula:"
+msgstr "రసాయన సూత్రం:"
+
+#: data/ui/interface.ui:135
+msgid "Score:"
+msgstr "స్కోర్:"
+
+#: data/ui/interface.ui:147
+msgid "Time:"
+msgstr "సమయం:"
+
+#: data/ui/interface.ui:159 data/ui/interface.ui:170 data/ui/interface.ui:182
+#: data/ui/interface.ui:194
+msgid "empty"
+msgstr "ఖాళీ"
+
+#: data/ui/interface.ui:213
+msgid "Statistics"
+msgstr "గణాంకాలు"
+
+#: data/ui/menu.ui:7
+msgid "New Game"
+msgstr "కొత్త గేమ్"
+
+#: data/ui/menu.ui:12
+msgid "Pause/Continue Game"
+msgstr "గేమ్ ను నిలిపివేయండి/కొనసాగించండి"
+
+#: data/ui/menu.ui:17
+msgid "End Game"
+msgstr "గేమ్ ని ఆపివేయు"
+
+#: data/ui/menu.ui:23
+msgid "Skip Level"
+msgstr "దశ ను స్కిప్ చేయు"
+
+#: data/ui/menu.ui:28
+msgid "Reset Level"
+msgstr "స్థాయిని రీసెట్ చేయండి"
+
+#: data/ui/menu.ui:32
+msgid "Undo Move"
+msgstr "కదలికను రద్దు చేయండి"
+
+#: data/ui/menu.ui:39
+msgid "About Atomix"
+msgstr "అటామిక్స్ గురించి"
+
+#: src/board-gtk.c:344
+msgid ""
+"Guide the atoms through the maze to form molecules. Click, or use the arrow "
+"keys and Enter, to select an atom and move it. Be careful, though: an atom "
+"keeps moving until it hits a wall."
+msgstr ""
+"మాలిక్యూల్స్ ఏర్పడేలా అణువులను చిక్కుముడి గుండా నడిపించండి. ఒక అణువును ఎంచుకోవడానికి మరియు "
+"కదిలించటానికి క్లిక్ చేయండి, లేదా బాణం కీలు మరియు 'enter' బటన్ ఉపయోగించండి. అయితే, మీరు జాగ్రత్తగా "
+"ఉండాలి: అణువులు గోడకు ఢీకొనే వరకు అవి ఆగిపోకుండా కదులుతూ ఉంటాయి."
+
+#: src/main.c:126
+msgid "translator-credits"
+msgstr "Aryan Karamtoth <akaramtoth@gnome.org>"
+
+#: src/main.c:436
+msgid "Congratulations! You have finished all Atomix levels."
+msgstr "అభినందనలు! మీరు అన్ని అటామిక్స్ దశలను పూర్తి చేశారు."
