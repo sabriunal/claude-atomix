@@ -4,7 +4,7 @@
 
 > This is 100% (Claude Code) port of Atomix. Not intended to be published on any software store. 
 
-![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-SwellFoop/e219f39bcd363e139e0b01a476525ecbeed4087c/data/screenshot.png)
+![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-atomix/f138fa91680a27a918132b4ea77a48d568f1496d/data/screenshot.png)
 
 ---
 
