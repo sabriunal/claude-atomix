@@ -1,0 +1,12 @@
+.logo-overlay {
+  background-color: alpha(@view_bg_color, 0.75);
+}
+
+.logo-overlay label {
+  margin-left: 24px;
+  margin-right: 24px;
+}
+
+.stats {
+  padding: 12px;
+}

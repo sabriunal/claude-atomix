@@ -21,7 +21,7 @@
 #ifndef _ATOMIX_APPLICATION_H_
 #define _ATOMIX_APPLICATION_H_
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include <libgnome-games-support.h>
 #include "theme-manager.h"
 #include "level-manager.h"
@@ -48,6 +48,8 @@ typedef struct
   GtkWidget *lb_formula;
   GtkWidget *lb_score;
   GtkWidget *clock;
+  GtkWidget *pause_button;
+  GtkWidget *paused_label;
 
   LevelManager *lm;
   ThemeManager *tm;
@@ -61,6 +63,7 @@ typedef struct
 
   GamesScoresContext *high_scores;
   GamesScoresCategory *current_category;
+  gboolean quitting;
 } AtomixApp;
 
 #endif /* _ATOMIX_APPLICATION_H_ */

@@ -216,7 +216,7 @@ void theme_manager_init_themes (ThemeManager *tm)
   search_themes_in_dir (tm, dir_path);
   g_free (dir_path);
 
-  dir_path = g_build_filename (DATADIR, "atomix", "themes", NULL);
+  dir_path = g_build_filename (PKGDATADIR, "themes", NULL);
   search_themes_in_dir (tm, dir_path);
   g_free (dir_path);
 

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2015 Robert Roth -->
+<component type="desktop-application">
+  <id>io.github.sabriunal.claude-atomix</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>Atomix</name>
+  <summary>Build molecules out of single atoms</summary>
+  <description>
+    <p>
+      Atomix is a puzzle game where your goal is to assemble molecules from
+      compound atoms by moving them on the playfield.
+      However, atoms don’t just move wherever you want to move them to, they
+      slide until they hit either a wall or another atom.
+    </p>
+    <p>
+      Try to build the molecules as fast as you can on each level to earn a
+      higher score.
+    </p>
+    <p>
+      This is an unofficial GTK 4 and libadwaita port of GNOME Atomix.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.sabriunal.claude-atomix.desktop</launchable>
+  <developer id="io.github.sabriunal">
+    <name translate="no">Sabri Ünal</name>
+  </developer>
+  <url type="homepage">https://github.com/sabriunal/claude-atomix</url>
+  <url type="bugtracker">https://github.com/sabriunal/claude-atomix/issues</url>
+  <url type="vcs-browser">https://github.com/sabriunal/claude-atomix</url>
+  <translation type="gettext">claude-atomix</translation>
+  <branding>
+    <color type="primary" scheme_preference="light">#c0bfbc</color>
+    <color type="primary" scheme_preference="dark">#3d3846</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="49.0" date="2026-12-16" type="stable">
+      <description>
+        <p>Port to GTK 4 and libadwaita:</p>
+        <ul>
+          <li>New header bar, About, Shortcuts and alert dialogs built with libadwaita</li>
+          <li>Scores dialog from libgnome-games-support 3</li>
+          <li>A “Paused” label covers the playfield while the game is paused</li>
+          <li>New application icon</li>
+        </ul>
+      </description>
+    </release>
+    <release version="44.0" date="2023-03-17" type="stable">
+      <description>
+      <p>Overview of changes in atomix 44.0</p>
+      <ul>
+        <li>Stable release version bump</li>
+      </ul>
+      </description>
+    </release>
+    <release version="44~rc" date="2023-03-05" type="development">
+      <description>
+      <p>Overview of changes in atomix 44.rc</p>
+      <ul>
+        <li>Updated translations</li>
+        <li>Fixed build issues</li>
+      </ul>
+      </description>
+    </release>
+    <release version="3.34" date="2019-09-09" />
+    <release version="3.32" date="2019-03-11" />
+    <release version="3.30" date="2018-09-03" />
+    <release version="3.22" date="2016-09-19" />
+    <release version="3.20" date="2016-03-22" />
+    <release version="3.18" date="2015-09-21" />
+    <release version="3.16" date="2015-03-23" />
+    <release version="2.14" date="2006-03-11" />
+    <release version="1.2.4" date="2005-11-14" />
+    <release version="1.0" date="2003-12-03" />
+    <release version="0.9.0" date="2001-11-27" />
+  </releases>
+</component>
+

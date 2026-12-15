@@ -189,8 +189,8 @@ void level_manager_init_levels (LevelManager *lm)
 
   if (g_list_length (lm->priv->level_seq) == 0)
     {
-      sequence_file = g_build_filename (DATADIR,
-					"atomix", "level", "sequence", NULL);
+      sequence_file = g_build_filename (PKGDATADIR,
+					"level", "sequence", NULL);
       create_level_sequence (lm, sequence_file);
       g_free (sequence_file);
 
@@ -205,7 +205,7 @@ void level_manager_init_levels (LevelManager *lm)
   search_level_in_dir (lm, dir_path);
   g_free (dir_path);
 
-  dir_path = g_build_filename (DATADIR, "atomix", "level", NULL);
+  dir_path = g_build_filename (PKGDATADIR, "level", NULL);
   search_level_in_dir (lm, dir_path);
   g_free (dir_path);
 

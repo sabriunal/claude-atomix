@@ -1,4 +1,4 @@
-levelsdir = join_paths(pkgdatadir, 'level')
+levelsdir = pkgdatadir / 'level'
 
 # Level files
 levels = [

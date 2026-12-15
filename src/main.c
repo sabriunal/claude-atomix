@@ -95,7 +95,13 @@ static void verb_GameUndo_cb (GSimpleAction *action, GVariant *variant, gpointer
 
 static void verb_GameExit_cb (GSimpleAction *action, GVariant *variant, gpointer data)
 {
-  atomix_exit ();
+  if (app != NULL)
+    gtk_window_close (GTK_WINDOW (app->mainwin));
+}
+
+static void verb_GameScores_cb (GSimpleAction *action, GVariant *variant, gpointer data)
+{
+  games_scores_context_present_dialog (app->high_scores);
 }
 
 static void verb_HelpAbout_cb (GSimpleAction *action, GVariant *variant, gpointer data)
@@ -105,6 +111,7 @@ static void verb_HelpAbout_cb (GSimpleAction *action, GVariant *variant, gpointe
       "Guilherme de S. Pastore <gpastore@gnome.org>",
       "Jens Finke <jens@triq.net>",
       "Robert Roth <robert.roth.off@gmail.com>",
+      "Sabri Ünal",
       NULL
     };
 
@@ -115,24 +122,42 @@ static void verb_HelpAbout_cb (GSimpleAction *action, GVariant *variant, gpointe
     };
 
 
-  gtk_show_about_dialog(GTK_WINDOW(app->mainwin),
-                        "program-name", _("Atomix"),
-                        "logo-icon-name", APP_ID,
-                        "version", VERSION,
-                        "comments", _("A puzzle game about atoms and molecules"),
-                        "website", "https://wiki.gnome.org/Apps/Atomix",
-                        "authors", authors,
-                        "artists", artists,
-                        "translator_credits", _("translator-credits"),
-                        NULL);
+  AdwDialog *about = adw_about_dialog_new ();
+
+  adw_about_dialog_set_application_name (ADW_ABOUT_DIALOG (about), _("Atomix"));
+  adw_about_dialog_set_application_icon (ADW_ABOUT_DIALOG (about), APP_ID);
+  adw_about_dialog_set_developer_name (ADW_ABOUT_DIALOG (about), "Sabri Ünal");
+  adw_about_dialog_set_version (ADW_ABOUT_DIALOG (about), VERSION);
+  adw_about_dialog_set_comments (ADW_ABOUT_DIALOG (about), _("A puzzle game about atoms and molecules"));
+  adw_about_dialog_set_website (ADW_ABOUT_DIALOG (about), PACKAGE_URL);
+  adw_about_dialog_set_issue_url (ADW_ABOUT_DIALOG (about), PACKAGE_URL "/issues");
+  adw_about_dialog_set_license_type (ADW_ABOUT_DIALOG (about), GTK_LICENSE_GPL_2_0);
+  adw_about_dialog_set_copyright (ADW_ABOUT_DIALOG (about),
+                                  "© 1999–2005 Jens Finke, Guilherme de S. Pastore\n"
+                                  "© 2026 Sabri Ünal");
+  adw_about_dialog_set_developers (ADW_ABOUT_DIALOG (about), authors);
+  adw_about_dialog_set_artists (ADW_ABOUT_DIALOG (about), artists);
+  adw_about_dialog_set_translator_credits (ADW_ABOUT_DIALOG (about), _("translator-credits"));
+  adw_dialog_present (about, app->mainwin);
 }
 
-static gboolean on_app_destroy_event (GtkWidget *widget, GdkEvent *event,
-				      gpointer user_data)
+static gboolean on_close_request (GtkWindow *window, gpointer user_data)
 {
-  atomix_exit ();
+  if (app->quitting)
+    return TRUE;
 
-  return TRUE;
+  if (app->state != GAME_STATE_NOT_RUNNING && app->score > 0)
+    {
+      /* save the score first; the window is closed once it is stored */
+      app->quitting = TRUE;
+      level_cleanup_view ();
+      set_game_not_running_state ();
+      update_menu_item_state ();
+      return TRUE;
+    }
+
+  atomix_exit ();
+  return FALSE;
 }
 
 /* ===============================================================
@@ -167,6 +192,7 @@ static void controller_handle_action (GameAction action)
 	      case GAME_ACTION_PAUSE:
 	        clock_stop (CLOCK (app->clock));
 	        board_gtk_hide ();
+	        gtk_widget_set_visible (app->paused_label, TRUE);
 	        app->state = GAME_STATE_PAUSED;
 	        break;
 
@@ -184,9 +210,9 @@ static void controller_handle_action (GameAction action)
 	        calculate_score ();
 	        if (level_manager_is_last_level (app->lm, app->level))
 	          {
-	            view_congratulations ();
 	            level_cleanup_view ();
 	            set_game_not_running_state ();
+	            view_congratulations ();
 	          }
 	        else
 	          {
@@ -220,6 +246,7 @@ static void controller_handle_action (GameAction action)
       if (action == GAME_ACTION_CONTINUE)
 	      {
 	        clock_resume (CLOCK(app->clock));
+	        gtk_widget_set_visible (app->paused_label, FALSE);
 	        board_gtk_show ();
 	        app->state = (undo_exists())?GAME_STATE_RUNNING:GAME_STATE_RUNNING_UNMOVED;
 	      }
@@ -244,6 +271,12 @@ add_score_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
     g_warning ("Failed to add score: %s", error->message);
     g_error_free (error);
   }
+
+  if (app->quitting)
+    {
+      atomix_exit ();
+      gtk_window_destroy (GTK_WINDOW (app->mainwin));
+    }
 }
 
 
@@ -257,7 +290,7 @@ static void set_game_not_running_state (void)
   if (app->goal)
     g_object_unref (app->goal);
 
-  if (app->score > 0) {
+  if (app->score > 0 && app->high_scores != NULL) {
     games_scores_context_add_score (app->high_scores,
                                     app->score,
                                     app->current_category,
@@ -345,32 +378,16 @@ static void level_cleanup_view (void)
 
 static void atomix_exit (void)
 {
-#ifdef DEBUG
-  g_message ("Destroy application");
-#endif
-
   g_return_if_fail (app != NULL);
 
-  if (app->state != GAME_STATE_NOT_RUNNING)
-    set_game_not_running_state ();
-
+  clock_stop (CLOCK (app->clock));
   board_gtk_destroy ();
 
-  if (app->level)
-    g_object_unref (app->level);
-
-  if (app->lm)
-    g_object_unref (app->lm);
-
-  if (app->theme)
-    g_object_unref (app->theme);
-
-  if (app->tm)
-    g_object_unref (app->tm);
-
-  /* quit application */
-  gtk_widget_destroy (app->mainwin);
-
+  g_clear_object (&app->level);
+  g_clear_object (&app->goal);
+  g_clear_object (&app->lm);
+  g_clear_object (&app->theme);
+  g_clear_object (&app->tm);
 }
 
 static void game_init (void)
@@ -427,15 +444,11 @@ static void calculate_score (void)
 
 static void view_congratulations (void)
 {
-  GtkWidget *dlg;
-  dlg = gtk_message_dialog_new (GTK_WINDOW (app->mainwin),
-				GTK_DIALOG_MODAL,
-				GTK_MESSAGE_INFO,
-				GTK_BUTTONS_CLOSE,
-				"%s",
-				_("Congratulations! You have finished all Atomix levels."));
-  gtk_dialog_run (GTK_DIALOG (dlg));
-  gtk_widget_destroy (GTK_WIDGET (dlg));
+  AdwDialog *dlg;
+
+  dlg = adw_alert_dialog_new (_("Congratulations! You have finished all Atomix levels."), NULL);
+  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dlg), "close", _("_Close"));
+  adw_dialog_present (dlg, app->mainwin);
 }
 
 /* ===============================================================
@@ -505,6 +518,7 @@ static const GActionEntry win_entries[] =
     { "LevelReset", verb_GameReset_cb, NULL, NULL, NULL},
     { "GameUndo", verb_GameUndo_cb, NULL, NULL, NULL},
     { "GamePause", verb_GamePause_cb, NULL, NULL, NULL},
+    { "GameScores", verb_GameScores_cb, NULL, NULL, NULL},
   };
 
 static const CmdEnable not_running[] =
@@ -567,6 +581,11 @@ void update_menu_item_state (void)
       action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), cmd_list[i].cmd);
       g_simple_action_set_enabled (G_SIMPLE_ACTION (action), cmd_list[i].enabled);
     }
+
+  if (app->pause_button != NULL)
+    gtk_button_set_icon_name (GTK_BUTTON (app->pause_button),
+                              app->state == GAME_STATE_PAUSED ? "media-playback-start-symbolic"
+                                                              : "media-playback-pause-symbolic");
 }
 
 static GamesScoresCategory* get_scores_category(const gchar* category_key, void* user_data)
@@ -580,41 +599,34 @@ static GamesScoresCategory* get_scores_category(const gchar* category_key, void*
 -------------------------------------------------------------- */
 static AtomixApp *create_gui (GApplication *app_instance)
 {
-  gchar *ui_path;
   GtkBuilder *builder;
   GtkWidget *stats_grid;
   GtkWidget *time_label;
-  GtkWidget *headerbar;
-  GtkWidget *primary_menu_button;
 
   app = g_new0 (AtomixApp, 1);
   app->level = NULL;
   app->app_instance = app_instance;
 
-  builder = gtk_builder_new ();
-
-  ui_path = g_build_filename (PKGDATADIR, "ui", "interface.ui", NULL);
-  gtk_builder_add_from_file (builder, ui_path, NULL);
-  g_free (ui_path);
-
-  ui_path = g_build_filename (PKGDATADIR, "ui", "menu.ui", NULL);
-  gtk_builder_add_from_file (builder, ui_path, NULL);
-  g_free (ui_path);
+  builder = gtk_builder_new_from_resource (RESOURCE_PATH "/ui/window.ui");
 
   app->mainwin = GTK_WIDGET (gtk_builder_get_object (builder, "mainwin"));
+  gtk_window_set_application (GTK_WINDOW (app->mainwin), GTK_APPLICATION (app_instance));
 
-  app->current_category = games_scores_category_new ("atomix", "Best scores");
-  app->high_scores = games_scores_context_new("atomix", "Best scores",
-                                                GTK_WINDOW (app->mainwin),
-                                                get_scores_category,
-                                                NULL, GAMES_SCORES_STYLE_POINTS_GREATER_IS_BETTER);
+  app->current_category = games_scores_category_new ("atomix", "");
+  app->high_scores = games_scores_context_new ("claude-atomix", "Best scores",
+                                               GTK_WINDOW (app->mainwin),
+                                               get_scores_category, NULL,
+                                               GAMES_SCORES_STYLE_POINTS_GREATER_IS_BETTER,
+                                               APP_ID);
 
-  g_signal_connect (G_OBJECT (app->mainwin), "delete_event",
-                    (GCallback) on_app_destroy_event, app);
+  g_signal_connect (app->mainwin, "close-request",
+                    G_CALLBACK (on_close_request), NULL);
 
   /* create canvas widgets */
   app->fi_matrix = GTK_WIDGET (gtk_builder_get_object (builder, "game_fixed"));
   app->fi_goal = GTK_WIDGET (gtk_builder_get_object (builder, "preview_fixed"));
+  app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
+  app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
 
   stats_grid = GTK_WIDGET (gtk_builder_get_object (builder, "stats_grid"));
   time_label = GTK_WIDGET (gtk_builder_get_object (builder, "time_label"));
@@ -627,72 +639,71 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->lb_formula = GTK_WIDGET (gtk_builder_get_object (builder, "formula_value"));
   app->lb_score = GTK_WIDGET (gtk_builder_get_object (builder, "score_value"));
 
-  gtk_window_present (GTK_WINDOW (app->mainwin));
-
-  headerbar = GTK_WIDGET (gtk_builder_get_object(builder, "headerbar"));
-  gtk_application_add_window (GTK_APPLICATION (app->app_instance), GTK_WINDOW (app->mainwin));
-
-  const char *new_game_accels[] = {"<Primary>N", NULL};
-  gtk_application_set_accels_for_action (GTK_APPLICATION (app->app_instance), "win.GameNew", new_game_accels);
-  const char *pause_game_accels[] = {"<Primary>P", NULL};
-  gtk_application_set_accels_for_action (GTK_APPLICATION (app->app_instance), "win.GamePause", pause_game_accels);
-  const char *skip_level_accels[] = {"<Primary>S", NULL};
-  gtk_application_set_accels_for_action (GTK_APPLICATION (app->app_instance), "win.LevelSkip", skip_level_accels);
-  const char *undo_move_accels[] = {"<Primary>Z", NULL};
-  gtk_application_set_accels_for_action (GTK_APPLICATION (app->app_instance), "win.GameUndo", undo_move_accels);
-
-  gtk_window_set_titlebar (GTK_WINDOW (app->mainwin), headerbar);
-  GMenu * menu = G_MENU (gtk_builder_get_object (builder, "primary-menu"));
-
-  primary_menu_button = GTK_WIDGET (gtk_builder_get_object (builder, "primary-menu-button"));
-  gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (primary_menu_button), G_MENU_MODEL (menu));
-
   g_object_unref (builder);
 
   return app;
 }
 
 static void
+app_startup (GApplication *app_instance, gpointer user_data)
+{
+  GtkApplication *gtk_app = GTK_APPLICATION (app_instance);
+  const char *new_game_accels[] = { "<Control>n", NULL };
+  const char *pause_game_accels[] = { "<Control>p", NULL };
+  const char *skip_level_accels[] = { "<Control>s", NULL };
+  const char *undo_move_accels[] = { "<Control>z", NULL };
+  const char *quit_accels[] = { "<Control>q", NULL };
+  const char *about_accels[] = { "<Shift>F1", NULL };
+
+  gtk_window_set_default_icon_name (APP_ID);
+
+  g_action_map_add_action_entries (G_ACTION_MAP (app_instance), app_entries,
+                                   G_N_ELEMENTS (app_entries), app_instance);
+
+  gtk_application_set_accels_for_action (gtk_app, "win.GameNew", new_game_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.GamePause", pause_game_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.LevelSkip", skip_level_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.GameUndo", undo_move_accels);
+  gtk_application_set_accels_for_action (gtk_app, "app.GameQuit", quit_accels);
+  gtk_application_set_accels_for_action (gtk_app, "app.GameAbout", about_accels);
+}
+
+static void
 app_activate (GApplication *app_instance, gpointer user_data)
 {
-
   if (app == NULL) {
-    /* make a few initalisations here */
-    g_action_map_add_action_entries (G_ACTION_MAP (app_instance), app_entries, G_N_ELEMENTS (app_entries), app_instance);
-
     app = create_gui (app_instance);
 
-    g_action_map_add_action_entries (G_ACTION_MAP (app->mainwin), win_entries, G_N_ELEMENTS (win_entries), app_instance);
+    g_action_map_add_action_entries (G_ACTION_MAP (app->mainwin), win_entries,
+                                     G_N_ELEMENTS (win_entries), app_instance);
 
     game_init ();
-    gtk_widget_set_size_request (GTK_WIDGET (app->mainwin), 678, 520);
-
-    //gtk_window_set_resizable (GTK_WINDOW (app->mainwin), FALSE);
-    gtk_widget_set_visible (app->mainwin, TRUE);
-  } else {
-    gtk_window_present (GTK_WINDOW (app->mainwin));
   }
+
+  gtk_window_present (GTK_WINDOW (app->mainwin));
 }
 
 int main (int argc, char *argv[])
 {
-  GtkApplication *gtk_app;
-
+  AdwApplication *adw_app;
   int status;
-
-  g_set_application_name (_("Atomix"));
-  g_set_prgname (APP_ID);
-  gtk_window_set_default_icon_name (APP_ID);
 
   bindtextdomain (GETTEXT_PACKAGE, GNOMELOCALEDIR);
   bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
   textdomain (GETTEXT_PACKAGE);
 
-  gtk_app = gtk_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
-  g_signal_connect (gtk_app, "activate", G_CALLBACK (app_activate), NULL);
+  g_set_application_name (_("Atomix"));
 
-  status = g_application_run (G_APPLICATION (gtk_app), argc, argv);
-  g_object_unref (gtk_app);
+  adw_app = g_object_new (ADW_TYPE_APPLICATION,
+                          "application-id", APP_ID,
+                          "flags", G_APPLICATION_DEFAULT_FLAGS,
+                          "resource-base-path", RESOURCE_PATH,
+                          NULL);
+  g_signal_connect (adw_app, "startup", G_CALLBACK (app_startup), NULL);
+  g_signal_connect (adw_app, "activate", G_CALLBACK (app_activate), NULL);
+
+  status = g_application_run (G_APPLICATION (adw_app), argc, argv);
+  g_object_unref (adw_app);
 
   return status;
 }

@@ -1,3 +1,17 @@
+49.0 - December 16, 2026
+========================
+
+Unofficial GTK 4 port, with a new application ID
+(io.github.sabriunal.claude-atomix).
+
+- Port to GTK 4 and libadwaita (header bar with undo and pause buttons,
+  About, Shortcuts and alert dialogs)
+- Use libgnome-games-support 3, bundled as a subproject; add a Scores
+  menu entry and save the score when the window is closed during a game
+- Show a "Paused" label over the playfield while the game is paused
+- Load the user interface and logo from GResource
+- New scalable application icon
+
 2023-03-17: Release version 44.0
 
   * Stable release version bump

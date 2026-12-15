@@ -1,0 +1,28 @@
+app-id: io.github.sabriunal.claude-atomix
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: claude-atomix
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/vala
+  - '*.la'
+  - '*.a'
+modules:
+  - name: claude-atomix
+    buildsystem: meson
+    sources:
+      - type: dir
+        path: ./
+        skip:
+          - build-dir
+          - repo
+          - _build
+          - .flatpak-builder

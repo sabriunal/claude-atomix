@@ -18,65 +18,20 @@
 
 #include "clock.h"
 
-static void clock_class_init (ClockClass *klass);
-static void clock_init (Clock *clock);
-
-static GtkLabelClass *parent_class = NULL;
-
-GType clock_get_type (void)
+struct _Clock
 {
-  static GType object_type = 0;
+  GtkWidget parent_instance;
 
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (ClockClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) clock_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (Clock),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) clock_init,
-	};
+  GtkWidget *label;
+  GTimer *timer;
+  guint timer_id;
+};
 
-      object_type = g_type_register_static (GTK_TYPE_LABEL,
-					    "Clock", &object_info, 0);
-    }
-
-  return object_type;
-}
-
-static void clock_destroy (GtkWidget *object)
-{
-  Clock *clock = CLOCK (object);
-
-  g_return_if_fail (object != NULL);
-  clock_stop (clock);
-
-  GTK_WIDGET_CLASS (parent_class)->destroy (object);
-}
-
-static void clock_class_init (ClockClass *klass)
-{
-  GtkWidgetClass *object_class = (GtkWidgetClass *) klass;
-
-  object_class->destroy = clock_destroy;
-  parent_class = g_type_class_peek (gtk_label_get_type ());
-}
-
-static void clock_init (Clock *clock)
-{
-  clock->timer_id = -1;
-  clock->timer = NULL;
-}
+G_DEFINE_FINAL_TYPE (Clock, clock, GTK_TYPE_WIDGET)
 
 static void clock_gen_str (Clock *clock)
 {
   gchar *timestr;
-  gchar *markup;
   gint secs = 0;
   GDateTime *dtm;
 
@@ -84,32 +39,59 @@ static void clock_gen_str (Clock *clock)
     secs = g_timer_elapsed (clock->timer, NULL);
 
   dtm = g_date_time_new_from_unix_utc (secs);
-  timestr = g_date_time_format (dtm, clock->fmt);
-  markup = g_strdup_printf("<tt>%s</tt>", timestr);
+  timestr = g_date_time_format (dtm, "%M:%S");
   g_date_time_unref (dtm);
 
-  gtk_label_set_markup (GTK_LABEL (clock), markup);
+  gtk_label_set_text (GTK_LABEL (clock->label), timestr);
   g_free (timestr);
-  g_free (markup);
 }
 
-static gint clock_timer_callback (gpointer data)
+static gboolean clock_timer_callback (gpointer data)
 {
-  Clock *clock = (Clock *) data;
+  Clock *clock = ATOMIX_CLOCK (data);
 
   clock_gen_str (clock);
 
-  return TRUE;
+  return G_SOURCE_CONTINUE;
+}
+
+static void clock_dispose (GObject *object)
+{
+  Clock *clock = ATOMIX_CLOCK (object);
+
+  clock_stop (clock);
+  g_clear_pointer (&clock->timer, g_timer_destroy);
+  g_clear_pointer (&clock->label, gtk_widget_unparent);
+
+  G_OBJECT_CLASS (clock_parent_class)->dispose (object);
+}
+
+static void clock_class_init (ClockClass *klass)
+{
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+  GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
+
+  object_class->dispose = clock_dispose;
+
+  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
+}
+
+static void clock_init (Clock *clock)
+{
+  clock->timer_id = 0;
+  clock->timer = NULL;
+
+  clock->label = gtk_label_new (NULL);
+  gtk_label_set_xalign (GTK_LABEL (clock->label), 0.0);
+  gtk_widget_add_css_class (clock->label, "numeric");
+  gtk_widget_set_parent (clock->label, GTK_WIDGET (clock));
 }
 
 GtkWidget *clock_new (void)
 {
-  Clock *clock = CLOCK (g_object_new (TYPE_CLOCK, NULL));
-
-  clock->fmt = g_strdup ("%M:%S");
+  Clock *clock = g_object_new (TYPE_CLOCK, NULL);
 
   clock_gen_str (clock);
-  gtk_label_set_xalign (GTK_LABEL (clock), 0.0);
 
   return GTK_WIDGET (clock);
 }
@@ -126,7 +108,7 @@ void clock_reset (Clock *clock)
 
 static void start_timer (Clock *clock)
 {
-  if (clock->timer_id != -1)
+  if (clock->timer_id != 0)
     return;
 
   clock->timer_id = g_timeout_add_seconds (1, clock_timer_callback, clock);
@@ -161,11 +143,11 @@ void clock_stop (Clock *clock)
   if (clock->timer)
     g_timer_stop (clock->timer);
 
-  if (clock->timer_id == -1)
+  if (clock->timer_id == 0)
     return;
 
   g_source_remove (clock->timer_id);
-  clock->timer_id = -1;
+  clock->timer_id = 0;
 }
 
 gint clock_get_elapsed (Clock *clock)

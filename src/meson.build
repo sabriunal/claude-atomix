@@ -6,13 +6,13 @@ app_sources = [
     'goal.c', 'goal.h',
     'goal-view.c', 'goal-view.h',
     'clock.c', 'clock.h',
+    resources,
 ]
 
 app_c_flags = [
   '-DPKGDATADIR="@0@"'.format(pkgdatadir),
-  '-DDATADIR="@0@"'.format(datadir),
   '-DGNOMELOCALEDIR="@0@"'.format(localedir),
-  '-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name())
+  '-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()),
 ]
 
 library_sources = [
@@ -28,7 +28,9 @@ library_sources = [
 
 app_dependencies = [
     gtk_dep,
+    adw_dep,
     glib_dep,
+    gee_dep,
     gdk_pixbuf_dep,
     libgnome_games_support_dep,
     libm_dep,
@@ -37,29 +39,23 @@ app_dependencies = [
 atomix_lib = static_library('atomix', library_sources,
     install: false,
     dependencies: app_dependencies,
+    include_directories: config_h_inc,
     c_args: app_c_flags,
 )
 
-executable('atomix', app_sources,
+executable(meson.project_name(), app_sources,
     dependencies: app_dependencies,
-    link_with:atomix_lib,
+    link_with: atomix_lib,
     include_directories: config_h_inc,
     c_args: app_c_flags,
     install: true,
 )
 
-playfield_test_sources = [
-    'playfield.h', 'playfield.c',
-    'tile.c', 'tile.h',
-    'theme.c', 'theme.h',
-    'xml-util.c', 'xml-util.h',
-    'pf-test.c'
-]
-
-executable('pf-test', playfield_test_sources,
+playfield_test = executable('pf-test', 'pf-test.c',
     dependencies: app_dependencies,
-    link_with:atomix_lib,
+    link_with: atomix_lib,
     include_directories: config_h_inc,
     c_args: app_c_flags,
     install: false,
 )
+test('playfield', playfield_test)

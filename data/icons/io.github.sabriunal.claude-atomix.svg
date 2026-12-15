@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a9996"/>
+      <stop offset="1" stop-color="#77767b"/>
+    </linearGradient>
+    <radialGradient id="o" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#ff7b63"/>
+      <stop offset="0.6" stop-color="#e01b24"/>
+      <stop offset="1" stop-color="#a51d2d"/>
+    </radialGradient>
+    <radialGradient id="h" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#deddda"/>
+      <stop offset="1" stop-color="#9a9996"/>
+    </radialGradient>
+    <radialGradient id="c" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#99c1f1"/>
+      <stop offset="0.6" stop-color="#3584e4"/>
+      <stop offset="1" stop-color="#1a5fb4"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="14" fill="#5e5c64"/>
+  <rect x="8" y="8" width="112" height="106" rx="14" fill="url(#board)"/>
+  <g stroke="#5e5c64" stroke-opacity="0.35" stroke-width="2">
+    <path d="M36 8v106M64 8v106M92 8v106M8 36h112M8 64h112M8 92h112"/>
+  </g>
+  <rect x="11" y="94" width="22" height="16" rx="3" fill="#3d3846"/>
+  <rect x="95" y="12" width="22" height="22" rx="3" fill="#3d3846"/>
+  <g stroke="#3d3846" stroke-width="7" stroke-linecap="round">
+    <path d="M64 58 36 36M64 58 92 36M64 58v28"/>
+  </g>
+  <circle cx="36" cy="36" r="13" fill="url(#h)" stroke="#3d3846" stroke-width="2"/>
+  <circle cx="92" cy="36" r="13" fill="url(#h)" stroke="#3d3846" stroke-width="2"/>
+  <circle cx="64" cy="88" r="13" fill="url(#c)" stroke="#3d3846" stroke-width="2"/>
+  <circle cx="64" cy="58" r="17" fill="url(#o)" stroke="#3d3846" stroke-width="2"/>
+</svg>

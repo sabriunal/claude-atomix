@@ -17,6 +17,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
+#include "config.h"
+
 #include "board-gtk.h"
 #include "main.h"
 
@@ -25,7 +27,7 @@
 
 typedef struct
 {
-  gint timeout_id;
+  guint timeout_id;
   gint counter;
   gint dest_row;
   gint dest_col;
@@ -38,7 +40,7 @@ typedef struct
   guint row;
   guint col;
   gboolean selected;
-  gint arrow_show_timeout;
+  guint arrow_show_timeout;
   gint mouse_steering;
   GtkWidget *sel_item;
   GtkWidget *selector;
@@ -82,8 +84,8 @@ static GtkEventController *key_controller = NULL; /* keyboard interaction handle
 
 
 /* Forward declarations of internal functions */
-static gboolean on_key_press_event (GtkEventController *self, guint keyval, guint keycode,
-                                    GdkModifierType *state, gpointer user_data);
+static gboolean on_key_press_event (GtkEventControllerKey *self, guint keyval, guint keycode,
+                                    GdkModifierType state, gpointer user_data);
 void board_gtk_render (void);
 static void render_tile (Tile *tile, gint row, gint col);
 GtkWidget* create_tile (double x, double y, Tile *tile);
@@ -98,9 +100,34 @@ static SelectorData *selector_create (void);
 static void selector_hide (SelectorData *data);
 static void selector_show (SelectorData *data);
 static void selector_arrows_hide (SelectorData *data);
+static void selector_arrows_show (SelectorData *data);
 
 
 /* Function implementations */
+
+static void get_item_position (GtkWidget *item, gint *x, gint *y)
+{
+  double dx = 0, dy = 0;
+
+  gtk_fixed_get_child_position (board_canvas, item, &dx, &dy);
+  *x = (gint) dx;
+  *y = (gint) dy;
+}
+
+static void set_widget_hidden (gpointer widget, gpointer data)
+{
+  gtk_widget_set_visible (GTK_WIDGET (widget), FALSE);
+}
+
+static void set_widget_shown (gpointer widget, gpointer data)
+{
+  gtk_widget_set_visible (GTK_WIDGET (widget), TRUE);
+}
+
+static void remove_from_canvas (gpointer widget, gpointer data)
+{
+  gtk_fixed_remove (board_canvas, GTK_WIDGET (widget));
+}
 
 static GtkWidget *get_item_by_row_col (guint row, guint col)
 {
@@ -112,7 +139,7 @@ static GtkWidget *get_item_by_row_col (guint row, guint col)
   theme_get_tile_size (board_theme, &width, &height);
 
   while (list_item != NULL) {
-    gtk_container_child_get (GTK_CONTAINER (board_canvas), list_item->data, "x", &item_point_x, "y", &item_point_y, NULL);
+    get_item_position (list_item->data, &item_point_x, &item_point_y);
 
     convert_to_playfield (board_theme, board_env, item_point_x, item_point_y, &item_row, &item_col);
 
@@ -131,7 +158,7 @@ static void get_row_col_by_item (GtkWidget *item, guint *row, guint *col)
 
   g_return_if_fail (GTK_IS_WIDGET (item));
 
-  gtk_container_child_get (GTK_CONTAINER (board_canvas), item, "x", &x, "y", &y, NULL);
+  get_item_position (item, &x, &y);
   convert_to_playfield (board_theme, board_env, x, y, row, col);
 
 }
@@ -145,7 +172,7 @@ void move_item (GtkWidget *item, ItemDirection direc)
   Tile *tile;
   gint tw, th;
 
-  gtk_container_child_get (GTK_CONTAINER (board_canvas), item, "x", &x1, "y", &y1, NULL);
+  get_item_position (item, &x1, &y1);
   theme_get_tile_size (board_theme, &tw, &th);
   convert_to_playfield (board_theme, board_env, x1, y1, &src_row, &src_col);
 
@@ -229,8 +256,7 @@ int move_item_anim (void *data) {
   gint x, y;
 
   if (anim_data->counter > 0) {
-    gtk_container_child_get (GTK_CONTAINER (board_canvas), 
-                             selector_data->sel_item, "x", &x, "y", &y, NULL);
+    get_item_position (selector_data->sel_item, &x, &y);
     gtk_fixed_move (GTK_FIXED (board_canvas), selector_data->sel_item,
                     x + anim_data->x_step, y + anim_data->y_step);
     anim_data->counter--;
@@ -238,7 +264,7 @@ int move_item_anim (void *data) {
     return TRUE;
   }
   // else
-  anim_data->timeout_id = -1;
+  anim_data->timeout_id = 0;
   selector_move_to (selector_data, anim_data->dest_row, anim_data->dest_col);
 
   if (goal_reached (board_goal, board_sce, anim_data->dest_row,
@@ -249,35 +275,36 @@ int move_item_anim (void *data) {
   return FALSE;
 }
 
-static gboolean board_handle_arrow_event (GtkWidget *item,
-                                          GdkEventButton *event,
-                                          gpointer direction)
+static void board_handle_arrow_event (GtkGestureClick *gesture,
+                                      gint n_press,
+                                      gdouble x,
+                                      gdouble y,
+                                      gpointer direction)
 {
   gtk_widget_grab_focus (GTK_WIDGET (board_canvas));
   /* is currently an object moved? */
-  if (anim_data->timeout_id != -1)
-    return FALSE;
-  if (event->type == GDK_BUTTON_PRESS && selector_data->selected) {
+  if (anim_data->timeout_id != 0)
+    return;
+  if (app->state != GAME_STATE_RUNNING && app->state != GAME_STATE_RUNNING_UNMOVED)
+    return;
+  if (selector_data->selected) {
     selector_data->mouse_steering = TRUE;
     move_item (selector_data->sel_item, GPOINTER_TO_INT (direction));
-    return TRUE;
+    gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
   }
-
-  return FALSE;
 }
 
 static GtkWidget* create_arrow (SelectorData *data, GdkPixbuf *pixbuf, ItemDirection direction) {
-  GtkWidget *image;
-  GtkWidget *arrow = gtk_event_box_new ();
+  GtkGesture *click;
+  GtkWidget *arrow = create_picture_from_pixbuf (pixbuf);
 
-  image = gtk_image_new_from_pixbuf (pixbuf);
-  gtk_widget_set_visible (image, TRUE);
-  gtk_container_add (GTK_CONTAINER (arrow), image);
-  gtk_widget_set_events (arrow, GDK_BUTTON_PRESS_MASK);
-
-  g_signal_connect (G_OBJECT (arrow), "button-press-event",
+  click = gtk_gesture_click_new ();
+  g_signal_connect (click, "pressed",
                     G_CALLBACK (board_handle_arrow_event),
                     GINT_TO_POINTER (direction));
+  gtk_widget_add_controller (arrow, GTK_EVENT_CONTROLLER (click));
+  gtk_widget_set_cursor_from_name (arrow, "pointer");
+  gtk_widget_set_visible (arrow, FALSE);
 
   data->arrows = g_slist_prepend (data->arrows, arrow);
   gtk_fixed_put (GTK_FIXED (board_canvas), arrow, 0, 0);
@@ -304,10 +331,12 @@ static SelectorData *selector_create (void)
   data->col = 0;
   data->sel_item = NULL;
   data->selected = FALSE;
-  data->arrow_show_timeout = -1;
+  data->arrow_show_timeout = 0;
   data->mouse_steering = FALSE;
 
-  data->selector = gtk_image_new_from_pixbuf (pixbuf);
+  data->selector = create_picture_from_pixbuf (pixbuf);
+  gtk_widget_set_can_target (data->selector, FALSE);
+  gtk_widget_set_visible (data->selector, FALSE);
   gtk_fixed_put (GTK_FIXED (board_canvas), data->selector, 0, 0);
   g_object_unref (pixbuf);
 
@@ -321,41 +350,32 @@ static SelectorData *selector_create (void)
 
 static void create_logo (void)
 {
-  GdkPixbuf *pixbuf;
-  int tile_width, tile_height;
   GtkWidget *logo_image;
   GtkWidget *tips_label;
-  GtkCssProvider *provider;
-  GtkStyleContext *context;
 
-  theme_get_tile_size (board_theme, &tile_width, &tile_height);
-  pixbuf = gdk_pixbuf_new_from_file (DATADIR "/atomix/atomix-logo.png", NULL);
+  level_items->logo = gtk_box_new (GTK_ORIENTATION_VERTICAL, 24);
+  gtk_widget_add_css_class (level_items->logo, "logo-overlay");
+  gtk_widget_set_can_target (level_items->logo, FALSE);
 
-  level_items->logo = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  context = gtk_widget_get_style_context (level_items->logo);
-  provider = gtk_css_provider_new ();
-  gtk_css_provider_load_from_data (provider, "* {  background-color: rgba(230, 230, 230, 0.6); }", -1, NULL);
-  gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  logo_image = gtk_image_new_from_pixbuf (pixbuf);
+  logo_image = gtk_picture_new_for_resource (RESOURCE_PATH "/atomix-logo.png");
+  gtk_picture_set_can_shrink (GTK_PICTURE (logo_image), FALSE);
   gtk_widget_set_valign (logo_image, GTK_ALIGN_END);
-  gtk_box_pack_start (GTK_BOX (level_items->logo), logo_image, TRUE, TRUE, 12);
+  gtk_widget_set_vexpand (logo_image, TRUE);
+  gtk_box_append (GTK_BOX (level_items->logo), logo_image);
 
   tips_label = gtk_label_new (_("Guide the atoms through the maze to form molecules. "
                                 "Click, or use the arrow keys and Enter, to select an atom and move it. "
                                 "Be careful, though: an atom keeps moving until it hits a wall."));
-  gtk_box_pack_start (GTK_BOX (level_items->logo), tips_label, TRUE, TRUE, 12);
   gtk_widget_set_valign (tips_label, GTK_ALIGN_START);
-  gtk_widget_show_all (level_items->logo);
-
-  gtk_fixed_put (GTK_FIXED (board_canvas), level_items->logo,
-                 0, 0);
-  gtk_widget_set_size_request (level_items->logo, BGR_FLOOR_COLS * tile_width, BGR_FLOOR_ROWS * tile_height);
-  gtk_widget_set_size_request (GTK_WIDGET (tips_label), BGR_FLOOR_COLS * tile_width, -1);
+  gtk_widget_set_vexpand (tips_label, TRUE);
   gtk_label_set_justify (GTK_LABEL (tips_label), GTK_JUSTIFY_CENTER);
-  gtk_label_set_line_wrap (GTK_LABEL (tips_label), TRUE);
-  
-  g_object_unref (pixbuf);
+  gtk_label_set_wrap (GTK_LABEL (tips_label), TRUE);
+  gtk_box_append (GTK_BOX (level_items->logo), tips_label);
+
+  /* the board's parent is an overlay: showing the logo on top of the board
+   * must not change the size of the board */
+  gtk_overlay_add_overlay (GTK_OVERLAY (gtk_widget_get_parent (GTK_WIDGET (board_canvas))),
+                           level_items->logo);
 }
 
 static void create_background_floor (void)
@@ -364,12 +384,8 @@ static void create_background_floor (void)
   Tile *tile;
   GQuark quark;
   int tile_width, tile_height;
-  double x, y;
   GdkPixbuf *pixbuf = NULL;
   GtkWidget *item;
-  int ca_width, ca_height;
-  int width, height;
-  GtkAllocation allocation;
 
   quark = g_quark_from_static_string ("floor");
   theme_get_tile_size (board_theme, &tile_width, &tile_height);
@@ -381,34 +397,12 @@ static void create_background_floor (void)
 
   for (row = 0; row < BGR_FLOOR_ROWS; row++)
     for (col = 0; col < BGR_FLOOR_COLS; col++) {
-      x = col * tile_width;
-      y = row * tile_height;
-
-      item = gtk_image_new_from_pixbuf (pixbuf);
-      gtk_fixed_put (GTK_FIXED (board_canvas), item, x, y);
+      item = create_picture_from_pixbuf (pixbuf);
+      gtk_widget_set_can_target (item, FALSE);
+      gtk_fixed_put (GTK_FIXED (board_canvas), item, col * tile_width, row * tile_height);
     }
 
   g_object_unref (pixbuf);
-
-  /* center the whole thing */
-  gtk_widget_get_allocation (GTK_WIDGET (board_canvas), &allocation);
-  ca_width = allocation.width;
-  ca_height = allocation.height;
-
-  width = tile_width * BGR_FLOOR_COLS;
-  height = tile_height * BGR_FLOOR_ROWS;
-
-  if (width > ca_width) {
-    x = (width / 2) - (ca_width / 2);
-    width = ca_width;
-  } else
-    x = 0;
-
-  if (height > ca_height) {
-    y = (height / 2) - (ca_height / 2);
-    height = ca_height;
-  } else
-    y = 0;
 }
 
 void board_gtk_init (Theme * theme, gpointer canvas)
@@ -423,7 +417,7 @@ void board_gtk_init (Theme * theme, gpointer canvas)
 
   /* Animation Data Setup */
   anim_data = g_new0 (AnimData, 1);
-  anim_data->timeout_id = -1;
+  anim_data->timeout_id = 0;
   anim_data->counter = 0;
   anim_data->dest_row = 0;
   anim_data->dest_col = 0;
@@ -435,12 +429,11 @@ void board_gtk_init (Theme * theme, gpointer canvas)
 
   create_background_floor ();
   create_logo ();
-  gtk_widget_show_all (GTK_WIDGET(board_canvas));
 
-    /* add playfield canvas to left side */
-  key_controller = gtk_event_controller_key_new (GTK_WIDGET (board_canvas));
-  g_signal_connect (GTK_EVENT_CONTROLLER(key_controller), "key-pressed",
+  key_controller = gtk_event_controller_key_new ();
+  g_signal_connect (key_controller, "key-pressed",
                     G_CALLBACK (on_key_press_event), app);
+  gtk_widget_add_controller (GTK_WIDGET (board_canvas), key_controller);
 
   selector_data = selector_create ();
 }
@@ -514,23 +507,29 @@ static void show_sensitive (GtkWidget *widget)
 static gboolean show_arrow_group (SelectorData *data)
 {
   g_slist_foreach (data->arrows, (GFunc)show_sensitive, NULL);
-  data->arrow_show_timeout = -1;
+  data->arrow_show_timeout = 0;
 
   return FALSE;
 }
 
 
-static gboolean board_handle_item_event (GtkWidget *item,
-                                         GdkEventButton *event, gpointer data) {
+static void board_handle_item_event (GtkGestureClick *gesture,
+                                     gint n_press,
+                                     gdouble x,
+                                     gdouble y,
+                                     gpointer data) {
   gboolean just_unselect;
   guint new_row, new_col;
+  GtkWidget *item = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
 
   gtk_widget_grab_focus (GTK_WIDGET (board_canvas));
   /* is currently an object moved? */
-  if (anim_data->timeout_id != -1)
-    return FALSE;
+  if (anim_data->timeout_id != 0)
+    return;
+  if (app->state != GAME_STATE_RUNNING && app->state != GAME_STATE_RUNNING_UNMOVED)
+    return;
 
-  if (event->type == GDK_BUTTON_PRESS) {
+  {
     selector_data->mouse_steering = TRUE;
     just_unselect = (item == selector_data->sel_item);
 
@@ -543,11 +542,7 @@ static gboolean board_handle_item_event (GtkWidget *item,
       selector_move_to (selector_data, new_row, new_col);
       selector_select (selector_data, item);
     }
-
-    return FALSE;
   }
-
-  return FALSE;
 }
 
 GtkWidget* create_tile (double x, double y,
@@ -555,26 +550,25 @@ GtkWidget* create_tile (double x, double y,
 {
   GdkPixbuf *pixbuf = NULL;
   GtkWidget *item = NULL;
-  GtkWidget *event_box = NULL;
   pixbuf = theme_get_tile_image (board_theme, tile);
 
-  item = gtk_image_new_from_pixbuf (pixbuf);
+  item = create_picture_from_pixbuf (pixbuf);
+  g_object_unref (pixbuf);
 
   if (tile_get_tile_type (tile) == TILE_TYPE_ATOM) {
-    event_box = gtk_event_box_new ();
-    gtk_container_add (GTK_CONTAINER (event_box), item);
-    gtk_widget_set_visible (item, TRUE);
-    gtk_widget_set_events (event_box, GDK_BUTTON_PRESS_MASK);
-    item = event_box;
-    g_signal_connect (G_OBJECT (item), "button-press-event",
+    GtkGesture *click = gtk_gesture_click_new ();
+    g_signal_connect (click, "pressed",
                       G_CALLBACK (board_handle_item_event), NULL);
+    gtk_widget_add_controller (item, GTK_EVENT_CONTROLLER (click));
+    gtk_widget_set_cursor_from_name (item, "pointer");
     level_items->moveables = g_slist_prepend (level_items->moveables, item);
+  } else {
+    gtk_widget_set_can_target (item, FALSE);
   }
 
-  gtk_widget_set_visible (item, TRUE);
   gtk_fixed_put (GTK_FIXED (board_canvas), item, x, y);
 
-  g_object_set_data (G_OBJECT (item), "tile", tile);
+  g_object_set_data_full (G_OBJECT (item), "tile", g_object_ref (tile), g_object_unref);
 
   board_canvas_items = g_slist_prepend (board_canvas_items, item);
   return item;
@@ -585,7 +579,7 @@ void board_gtk_init_level (PlayField * base_env, PlayField * sce, Goal * goal)
   gint row, col;
 
   /* init item anim structure */
-  anim_data->timeout_id = -1;
+  anim_data->timeout_id = 0;
   anim_data->counter = 0;
   anim_data->dest_row = 0;
   anim_data->dest_col = 0;
@@ -630,7 +624,7 @@ void board_gtk_destroy (void)
   undo_clear ();
 
   if (selector_data) {
-    g_slist_free_full (selector_data->arrows, (GDestroyNotify)gtk_widget_destroy);
+    g_slist_free (selector_data->arrows);
     g_free (selector_data);
   }
 
@@ -644,7 +638,7 @@ void board_gtk_destroy (void)
 
 void board_gtk_clear (void)
 {
-  g_slist_foreach (board_canvas_items, (GFunc) gtk_widget_destroy, NULL);
+  g_slist_foreach (board_canvas_items, remove_from_canvas, NULL);
   g_slist_free (board_canvas_items);
   board_canvas_items = NULL;
 
@@ -685,15 +679,15 @@ void board_gtk_print (void)
 
 void board_gtk_hide (void)
 {
-  g_slist_foreach (level_items->moveables, (GFunc)gtk_widget_hide, NULL);
-  g_slist_foreach (selector_data->arrows, (GFunc)gtk_widget_hide, NULL);
+  g_slist_foreach (level_items->moveables, set_widget_hidden, NULL);
+  g_slist_foreach (selector_data->arrows, set_widget_hidden, NULL);
 }
 
 void board_gtk_show (void)
 {
-  g_slist_foreach (level_items->moveables, (GFunc)gtk_widget_show, NULL);
-  if (undo_exists ())
-    g_slist_foreach (selector_data->arrows, (GFunc)gtk_widget_show, NULL);
+  g_slist_foreach (level_items->moveables, set_widget_shown, NULL);
+  if (selector_data->selected)
+    selector_arrows_show (selector_data);
 }
 
 gboolean board_gtk_undo_move (void)
@@ -704,7 +698,7 @@ gboolean board_gtk_undo_move (void)
 
   g_return_val_if_fail (board_theme != NULL, FALSE);
 
-  if (anim_data->timeout_id != -1)
+  if (anim_data->timeout_id != 0)
     return FALSE;
 
   move = undo_pop_move ();
@@ -769,7 +763,7 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
   new_col = selector_data->col;
 
   /* is currently an object moved? */
-  if (anim_data->timeout_id != -1)
+  if (anim_data->timeout_id != 0)
     return FALSE;
 
   switch (keyval) {
@@ -858,8 +852,8 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
   return FALSE;
 }
 
-static gboolean on_key_press_event (GtkEventController *self, guint keyval, guint keycode,
-                                    GdkModifierType *state, gpointer user_data)
+static gboolean on_key_press_event (GtkEventControllerKey *self, guint keyval, guint keycode,
+                                    GdkModifierType state, gpointer user_data)
 {
   if ((app->state == GAME_STATE_RUNNING) || (app->state == GAME_STATE_RUNNING_UNMOVED))
     return board_gtk_handle_key_event (NULL, keyval, NULL);
@@ -874,17 +868,17 @@ static void selector_move_to (SelectorData *data, guint row, guint col)
 
   g_return_if_fail (data != NULL);
 
-  if (data->arrow_show_timeout > -1)
+  if (data->arrow_show_timeout > 0)
     g_source_remove (data->arrow_show_timeout);
 
-  data->arrow_show_timeout = -1;
+  data->arrow_show_timeout = 0;
 
   theme_get_tile_size (board_theme, &tile_width, &tile_height);
 
   convert_to_canvas (board_theme, board_env, row, col, &x, &y);
 
   g_object_ref (data->selector);
-  gtk_container_remove (GTK_CONTAINER (board_canvas), data->selector);
+  gtk_fixed_remove (GTK_FIXED (board_canvas), data->selector);
   gtk_fixed_put (GTK_FIXED (board_canvas), data->selector, x, y);
   g_object_unref (data->selector);
 
@@ -944,7 +938,7 @@ static void selector_arrows_show (SelectorData *data)
   if (data->mouse_steering)
     show_arrow_group (data);
   else {
-    if (data->arrow_show_timeout > -1)
+    if (data->arrow_show_timeout > 0)
       g_source_remove (data->arrow_show_timeout);
 
     data->arrow_show_timeout = 
@@ -957,7 +951,7 @@ static void selector_select (SelectorData *data, GtkWidget *item)
   gint x, y;
 
   g_return_if_fail (data != NULL);
-  gtk_container_child_get (GTK_CONTAINER(board_canvas), item, "x", &x, "y", &y, NULL);
+  get_item_position (item, &x, &y);
 
   data->selected = TRUE;
   data->sel_item = item;
@@ -981,10 +975,10 @@ static void selector_unselect (SelectorData *data)
 
 static void selector_arrows_hide (SelectorData *data)
 {
-  if (data->arrow_show_timeout > -1)
+  if (data->arrow_show_timeout > 0)
     g_source_remove (data->arrow_show_timeout);
-  data->arrow_show_timeout = -1;
-  g_slist_foreach (data->arrows, (GFunc)gtk_widget_hide, NULL);
+  data->arrow_show_timeout = 0;
+  g_slist_foreach (data->arrows, set_widget_hidden, NULL);
 }
 
 static void selector_hide (SelectorData *data)

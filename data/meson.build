@@ -1,15 +1,9 @@
 # Icons
-install_subdir('icons',
-  install_dir: datadir,
+install_data('icons' / app_id + '.svg',
+  install_dir: datadir / 'icons' / 'hicolor' / 'scalable' / 'apps',
 )
-
-# UI files
-install_data('atomix-logo.png',
-  install_dir: pkgdatadir,
-)
-
-install_subdir('ui',
-  install_dir: pkgdatadir,
+install_data('icons' / app_id + '-symbolic.svg',
+  install_dir: datadir / 'icons' / 'hicolor' / 'symbolic' / 'apps',
 )
 
 # Themes
@@ -17,66 +11,56 @@ install_subdir('themes',
   install_dir: pkgdatadir,
 )
 
+# Resources
+resources = gnome.compile_resources('atomix-resources',
+  app_id + '.gresource.xml',
+  c_name: 'atomix',
+)
 
 # D-Bus service file
 service_conf = configuration_data()
 service_conf.set('app_id', app_id)
 service_conf.set('bindir', bindir)
+service_conf.set('binary', meson.project_name())
 
 configure_file(
-          input: 'org.gnome.Atomix.service.in',
-         output: '@0@.service'.format(app_id),
+          input: app_id + '.service.in',
+         output: app_id + '.service',
         install: true,
-    install_dir: join_paths(datadir, 'dbus-1', 'services'),
+    install_dir: datadir / 'dbus-1' / 'services',
   configuration: service_conf
 )
 
-
 # Desktop file
-desktop_file_in_config = configuration_data()
-desktop_file_in_config.set('app_id', app_id)
-desktop_file_in = configure_file(
-          input: 'org.gnome.Atomix.desktop.in',
-         output: '@0@.desktop.in'.format(app_id),
-  configuration: desktop_file_in_config,
-)
-
 desktop_file = i18n.merge_file(
-        input: desktop_file_in,
-       output: '@0@.desktop'.format(app_id),
+        input: app_id + '.desktop.in',
+       output: app_id + '.desktop',
          type: 'desktop',
        po_dir: podir,
       install: true,
-  install_dir: join_paths(get_option('datadir'), 'applications')
+  install_dir: datadir / 'applications'
 )
 
-
-# Metainfo
-appconf = configuration_data()
-appconf.set('app_id', app_id)
-appstream_file_in = configure_file(
-          input: 'org.gnome.Atomix.metainfo.xml.in',
-         output: '@0@.metainfo.xml.in'.format(app_id),
-  configuration: appconf,
-)
-
-appstream_file = i18n.merge_file(
-          input: appstream_file_in,
-         output: '@0@.metainfo.xml'.format(app_id),
-         po_dir: podir,
-        install: true,
-    install_dir: join_paths(get_option('datadir'), 'metainfo')
-)
-
-# Validate Metainfo
-appstreamcli = find_program('appstreamcli', required: false)
-if (appstreamcli.found())
-  test('Validating metainfo',
-    appstreamcli,
-    args: ['validate', '--no-net', appstream_file],
-    workdir: meson.current_build_dir()
-  )
+desktop_file_validate = find_program('desktop-file-validate', required: false)
+if desktop_file_validate.found()
+  test('validate-desktop', desktop_file_validate, args: [desktop_file])
 endif
 
+# Metainfo
+appstream_file = i18n.merge_file(
+          input: app_id + '.metainfo.xml.in',
+         output: app_id + '.metainfo.xml',
+         po_dir: podir,
+        install: true,
+    install_dir: datadir / 'metainfo'
+)
+
+appstreamcli = find_program('appstreamcli', required: false)
+if appstreamcli.found()
+  test('validate-metainfo',
+    appstreamcli,
+    args: ['validate', '--no-net', '--explain', appstream_file],
+  )
+endif
 
 subdir('level')

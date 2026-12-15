@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/sabriunal/claude-atomix">
+    <file preprocess="xml-stripblanks">ui/window.ui</file>
+    <file preprocess="xml-stripblanks" alias="shortcuts-dialog.ui">ui/shortcuts-dialog.ui</file>
+    <file>style.css</file>
+    <file>atomix-logo.png</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/io.github.sabriunal.claude-atomix.svg">icons/io.github.sabriunal.claude-atomix.svg</file>
+  </gresource>
+</gresources>

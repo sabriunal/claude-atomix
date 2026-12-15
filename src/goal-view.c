@@ -18,6 +18,7 @@
  */
 
 #include "goal-view.h"
+#include "canvas_helper.h"
 
 static GtkFixed *goal_fixed;
 static Theme *goal_theme;
@@ -25,7 +26,7 @@ static GSList *goal_items = NULL;
 
 #define SCALE_FACTOR 0.9
 
-static GtkImage *create_small_item (gdouble x, gdouble y, Tile *tile);
+static GtkWidget *create_small_item (gdouble x, gdouble y, Tile *tile);
 static void render_view (Goal *goal);
 
 void goal_view_init (Theme *theme, GtkFixed *fixed)
@@ -100,7 +101,7 @@ static void render_view (Goal *goal)
 
 static void remove_child (GtkWidget *widget, gpointer data)
 {
-  gtk_container_remove (GTK_CONTAINER (goal_fixed), widget);
+  gtk_fixed_remove (goal_fixed, widget);
 }
 
 void goal_view_clear (void)
@@ -110,7 +111,7 @@ void goal_view_clear (void)
   goal_items = NULL;
 }
 
-static GtkImage *create_small_item (gdouble x, gdouble y, Tile *tile)
+static GtkWidget *create_small_item (gdouble x, gdouble y, Tile *tile)
 {
   GdkPixbuf *pixbuf = NULL;
   GdkPixbuf *small_pb = NULL;
@@ -126,12 +127,12 @@ static GtkImage *create_small_item (gdouble x, gdouble y, Tile *tile)
 				      gdk_pixbuf_get_height (pixbuf) *
 				      SCALE_FACTOR, GDK_INTERP_BILINEAR);
 
-  item = gtk_image_new_from_pixbuf (small_pb);
-  gtk_widget_set_visible (item, TRUE);
+  item = create_picture_from_pixbuf (small_pb);
+  g_object_unref (small_pb);
   goal_items = g_slist_prepend (goal_items, item);
   gtk_fixed_put (goal_fixed, item, x, y);
 
   g_object_unref (pixbuf);
 
-  return GTK_IMAGE (item);
+  return item;
 }

@@ -22,24 +22,11 @@
 #include <gtk/gtk.h>
 
 G_BEGIN_DECLS
-#define TYPE_CLOCK		(clock_get_type ())
-#define CLOCK(obj)		(G_TYPE_CHECK_INSTANCE_CAST((obj), TYPE_CLOCK, Clock))
-#define CLOCK_CLASS(klass)	(G_TYPE_CHECK_CAST_CLASS((klass), TYPE_CLOCK, ClockClass))
 
-typedef struct
-{
-  GtkLabel widget;
-  GTimer *timer;
-  gint timer_id;
-  gchar *fmt;
-} Clock;
+#define TYPE_CLOCK (clock_get_type ())
+G_DECLARE_FINAL_TYPE (Clock, clock, ATOMIX, CLOCK, GtkWidget)
+#define CLOCK(obj) ATOMIX_CLOCK (obj)
 
-typedef struct
-{
-  GtkLabelClass parent_class;
-} ClockClass;
-
-GType clock_get_type (void);
 GtkWidget *clock_new (void);
 void clock_reset (Clock *);
 void clock_start (Clock *);

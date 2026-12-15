@@ -52,3 +52,29 @@ void convert_to_canvas (Theme *theme, PlayField * playfield,guint row, guint col
   *x = (col + col_offset) * tile_width;
   *y = (row + row_offset) * tile_height;
 }
+
+/* Creates a picture widget showing the pixbuf at its natural size */
+GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf)
+{
+  GtkWidget *picture;
+  GdkTexture *texture;
+  GBytes *bytes;
+  GdkMemoryFormat format;
+
+  g_return_val_if_fail (GDK_IS_PIXBUF (pixbuf), NULL);
+
+  format = gdk_pixbuf_get_has_alpha (pixbuf) ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8;
+  bytes = gdk_pixbuf_read_pixel_bytes (pixbuf);
+  texture = gdk_memory_texture_new (gdk_pixbuf_get_width (pixbuf),
+                                    gdk_pixbuf_get_height (pixbuf),
+                                    format,
+                                    bytes,
+                                    gdk_pixbuf_get_rowstride (pixbuf));
+  g_bytes_unref (bytes);
+
+  picture = gtk_picture_new_for_paintable (GDK_PAINTABLE (texture));
+  gtk_picture_set_can_shrink (GTK_PICTURE (picture), FALSE);
+  g_object_unref (texture);
+
+  return picture;
+}

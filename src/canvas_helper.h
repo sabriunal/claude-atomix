@@ -19,6 +19,7 @@
 #ifndef _ATOMIX_CANVAS_HELPER_H_
 #define _ATOMIX_CANVAS_HELPER_H_
 
+#include <gtk/gtk.h>
 #include "theme.h"
 #include "playfield.h"
 
@@ -31,5 +32,7 @@ void convert_to_playfield (Theme * theme, PlayField * playfield, gint x, gint y,
 
 void convert_to_canvas (Theme * theme, PlayField * playfield, guint row, guint col,
 			gint * x, gint * y);
+
+GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf);
 
 #endif /* _ATOMIX_CANVAS_HELPER_H_ */
