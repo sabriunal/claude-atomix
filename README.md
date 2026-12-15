@@ -2,7 +2,7 @@
 
 **WARNING: Do not publish!**
 
-> This is 100% (Claude Code) port of Atomix. Not intended to be published on any software store. 
+> This is 100% (Claude Code) port of GNOME Atomix. Not intended to be published on any software store. 
 
 ![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-atomix/f138fa91680a27a918132b4ea77a48d568f1496d/data/screenshot.png)
 
