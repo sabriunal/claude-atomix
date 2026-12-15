@@ -1,5 +1,13 @@
 # Atomix (GTK 4)
 
+**WARNING: Do not publish!**
+
+> This is 100% (Claude Code) port of Atomix. Not intended to be published on any software store. 
+
+![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-SwellFoop/e219f39bcd363e139e0b01a476525ecbeed4087c/data/screenshot.png)
+
+---
+
 An unofficial GTK 4 and libadwaita port of GNOME Atomix, a puzzle game in
 which you build molecules out of single atoms. Once you push an atom in a
 direction, it keeps moving until it hits a wall or another atom.
