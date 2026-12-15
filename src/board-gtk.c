@@ -762,13 +762,33 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
   new_row = selector_data->row;
   new_col = selector_data->col;
 
+  switch (keyval) {
+    case GDK_KEY_space:
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_Escape:
+    case GDK_KEY_Left:
+    case GDK_KEY_Right:
+    case GDK_KEY_Up:
+    case GDK_KEY_Down:
+      break;
+    default:
+      /* not a game key: let the window handle it */
+      return FALSE;
+  }
+
+  /* The keys below are always consumed: otherwise the window would use the
+   * arrow keys to move the keyboard focus away from the board, and the next
+   * key presses would not reach it any more. */
+
   /* is currently an object moved? */
   if (anim_data->timeout_id != 0)
-    return FALSE;
+    return TRUE;
 
   switch (keyval) {
     case GDK_KEY_space:
     case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
       selector_data->mouse_steering = FALSE;
       if (selector_data->selected)
         /* unselect item, show selector image */
@@ -849,7 +869,7 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
       break;
     }
 
-  return FALSE;
+  return TRUE;
 }
 
 static gboolean on_key_press_event (GtkEventControllerKey *self, guint keyval, guint keycode,
