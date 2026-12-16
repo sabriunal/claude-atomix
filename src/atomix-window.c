@@ -233,6 +233,18 @@ static void level_select_cb (GSimpleAction *action, GVariant *parameter, gpointe
       gtk_widget_add_css_class (number, "numeric");
       adw_action_row_add_prefix (ADW_ACTION_ROW (row), number);
 
+      if (atomix_game_get_best_time (self->game, level) >= 0)
+        {
+          gint best = atomix_game_get_best_time (self->game, level);
+          g_autofree gchar *time = g_strdup_printf ("%d:%02d", best / 60, best % 60);
+          GtkWidget *label = gtk_label_new (time);
+
+          gtk_widget_add_css_class (label, "dim-label");
+          gtk_widget_add_css_class (label, "numeric");
+          gtk_widget_set_tooltip_text (label, _("Best time"));
+          adw_action_row_add_suffix (ADW_ACTION_ROW (row), label);
+        }
+
       if (atomix_game_is_level_finished (self->game, level))
         {
           add_row_icon (row, "object-select-symbolic", _("Finished"), "success");
@@ -410,7 +422,8 @@ static void on_game_changed (AtomixGame *game, AtomixWindow *self)
 
 /* tells the player how the level went, while the next one starts */
 static void on_level_finished (AtomixGame *game, const gchar *name, gint seconds,
-                               guint points, gboolean practice, AtomixWindow *self)
+                               guint points, gboolean practice, gboolean new_best,
+                               AtomixWindow *self)
 {
   g_autofree gchar *time = g_strdup_printf ("%d:%02d", seconds / 60, seconds % 60);
   g_autofree gchar *title = NULL;
@@ -426,6 +439,16 @@ static void on_level_finished (AtomixGame *game, const gchar *name, gint seconds
     title = g_strdup_printf (ngettext ("%s built in %s: %u point",
                                        "%s built in %s: %u points", points),
                              _(name), time, points);
+
+  if (new_best)
+    {
+      /* Translators: added to the message shown when a level is finished
+       * faster than ever before; %s is that message */
+      gchar *text = g_strdup_printf (_("%s, a new best time"), title);
+
+      g_free (title);
+      title = text;
+    }
 
   toast = adw_toast_new (title);
   adw_toast_set_timeout (toast, 3);

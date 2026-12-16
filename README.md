@@ -30,7 +30,7 @@ separately from the upstream repository.
 - The atoms of a finished molecule celebrate before the next level starts
 - Any level can be chosen from the level list and played for practice;
   practice games earn no points. The list marks the levels finished at
-  least once
+  least once, with the best time of each
 - Keyboard and mouse controls, undo and redo, pause and a scores dialog
 - Follows the system setting to reduce animations
 - The window opens with the size it had when it was closed

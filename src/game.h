@@ -76,6 +76,8 @@ gboolean atomix_game_can_redo (AtomixGame * game);
 
 gboolean atomix_game_is_level_finished (AtomixGame * game, Level * level);
 
+gint atomix_game_get_best_time (AtomixGame * game, Level * level);
+
 void atomix_game_start (AtomixGame * game);
 
 void atomix_game_resume (AtomixGame * game);

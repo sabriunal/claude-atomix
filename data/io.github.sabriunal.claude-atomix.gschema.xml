@@ -26,6 +26,11 @@
       <summary>Finished levels</summary>
       <description>The names of the levels that have been finished at least once, in a game or for practice.</description>
     </key>
+    <key name="best-times" type="a{su}">
+      <default>{}</default>
+      <summary>Best times</summary>
+      <description>The shortest time, in seconds, in which each level has been finished, in a game or for practice.</description>
+    </key>
     <key name="window-width" type="i">
       <default>1000</default>
       <summary>Window width</summary>

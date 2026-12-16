@@ -198,6 +198,49 @@ static void mark_level_finished (AtomixGame *self, Level *level)
   g_settings_set_strv (self->settings, "finished-levels", (const gchar * const *) finished);
 }
 
+/* the shortest time in which the level has been finished, in seconds,
+ * or -1 if it has not been finished */
+gint atomix_game_get_best_time (AtomixGame *self, Level *level)
+{
+  g_autoptr (GVariant) times = NULL;
+  guint32 seconds;
+
+  g_return_val_if_fail (ATOMIX_IS_GAME (self), -1);
+  g_return_val_if_fail (IS_LEVEL (level), -1);
+
+  times = g_settings_get_value (self->settings, "best-times");
+  if (!g_variant_lookup (times, level_get_name (level), "u", &seconds))
+    return -1;
+
+  return (gint) seconds;
+}
+
+/* keeps the time in which the level was finished if it is the shortest
+ * one; returns whether it beats an earlier time */
+static gboolean record_time (AtomixGame *self, Level *level, gint seconds)
+{
+  g_autoptr (GVariant) times = NULL;
+  GVariantBuilder builder;
+  GVariantIter iter;
+  const gchar *name;
+  guint32 time;
+  gint best = atomix_game_get_best_time (self, level);
+
+  if (best >= 0 && best <= seconds)
+    return FALSE;
+
+  times = g_settings_get_value (self->settings, "best-times");
+  g_variant_builder_init (&builder, G_VARIANT_TYPE ("a{su}"));
+  g_variant_iter_init (&iter, times);
+  while (g_variant_iter_next (&iter, "{&su}", &name, &time))
+    if (g_strcmp0 (name, level_get_name (level)) != 0)
+      g_variant_builder_add (&builder, "{su}", name, time);
+  g_variant_builder_add (&builder, "{su}", level_get_name (level), (guint32) MAX (seconds, 0));
+  g_settings_set_value (self->settings, "best-times", g_variant_builder_end (&builder));
+
+  return best >= 0;
+}
+
 /* ===============================================================
 
              Saved game
@@ -313,8 +356,10 @@ static void level_finished (AtomixGame *self)
   guint points = calculate_score (self, seconds);
   gboolean practice = self->practice;
   g_autofree gchar *name = g_strdup (level_get_name (self->level));
+  gboolean new_best;
 
   mark_level_finished (self, self->level);
+  new_best = record_time (self, self->level, seconds);
 
   if (level_manager_is_last_level (self->lm, self->level))
     {
@@ -323,7 +368,7 @@ static void level_finished (AtomixGame *self)
       level_cleanup_view (self);
       set_game_not_running_state (self);
       if (practice)
-        g_signal_emit (self, signals[LEVEL_FINISHED], 0, name, seconds, points, practice);
+        g_signal_emit (self, signals[LEVEL_FINISHED], 0, name, seconds, points, practice, new_best);
       else
         g_signal_emit (self, signals[ALL_LEVELS_FINISHED], 0, final_score);
     }
@@ -334,7 +379,7 @@ static void level_finished (AtomixGame *self)
       setup_level (self);
       self->state = GAME_STATE_RUNNING_UNMOVED;
       save_progress (self);
-      g_signal_emit (self, signals[LEVEL_FINISHED], 0, name, seconds, points, practice);
+      g_signal_emit (self, signals[LEVEL_FINISHED], 0, name, seconds, points, practice, new_best);
     }
 }
 
@@ -716,6 +761,7 @@ static void atomix_game_class_init (AtomixGameClass *klass)
    * @seconds: the time the level took
    * @points: the points it earned
    * @practice: whether it was played for practice
+   * @new_best: whether the level was finished faster than ever before
    *
    * Emitted when a level is finished; the next one has started then,
    * unless it was the last one of a practice game.
@@ -723,7 +769,7 @@ static void atomix_game_class_init (AtomixGameClass *klass)
   signals[LEVEL_FINISHED] =
     g_signal_new ("level-finished", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
                   0, NULL, NULL, NULL, G_TYPE_NONE,
-                  4, G_TYPE_STRING, G_TYPE_INT, G_TYPE_UINT, G_TYPE_BOOLEAN);
+                  5, G_TYPE_STRING, G_TYPE_INT, G_TYPE_UINT, G_TYPE_BOOLEAN, G_TYPE_BOOLEAN);
 
   /**
    * AtomixGame::all-levels-finished:
