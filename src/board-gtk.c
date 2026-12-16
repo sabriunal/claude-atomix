@@ -116,6 +116,7 @@ static void start_item_anim (AtomixBoard *board, GtkWidget *item,
                              gint start_x, gint start_y,
                              guint dest_row, guint dest_col);
 static void stop_item_anim (AtomixBoard *board);
+static gboolean animations_enabled (AtomixBoard *board);
 static void start_celebration (AtomixBoard *board);
 static void stop_celebration (AtomixBoard *board);
 
@@ -311,6 +312,10 @@ static void start_item_anim (AtomixBoard *board, GtkWidget *item,
   distance = MAX (ABS (anim->end_x - start_x), ABS (anim->end_y - start_y));
   tiles = (distance + tw - 1) / tw;
   anim->duration = MIN (ANIM_BASE_TIME + tiles * ANIM_TIME_PER_TILE, ANIM_MAX_TIME) * 1000;
+
+  /* without animations, the atom is at its place in the first frame */
+  if (!animations_enabled (board))
+    anim->duration = 1;
   anim->start_time = 0;
 
   anim->tick_id = gtk_widget_add_tick_callback (GTK_WIDGET (board->canvas),
@@ -324,6 +329,18 @@ gboolean atomix_board_is_busy (AtomixBoard *board)
   g_return_val_if_fail (ATOMIX_IS_BOARD (board), FALSE);
 
   return board->anim.tick_id != 0 || board->celebration_id != 0;
+}
+
+/* whether the system lets applications animate; it does not when motion
+ * is to be reduced */
+static gboolean animations_enabled (AtomixBoard *board)
+{
+  gboolean enabled = TRUE;
+
+  g_object_get (gtk_widget_get_settings (GTK_WIDGET (board->canvas)),
+                "gtk-enable-animations", &enabled, NULL);
+
+  return enabled;
 }
 
 static gint compare_positions (gconstpointer a, gconstpointer b, gpointer data)
@@ -392,6 +409,12 @@ static void start_celebration (AtomixBoard *board)
 {
   stop_celebration (board);
   selector_hide (board);
+
+  if (!animations_enabled (board))
+    {
+      g_signal_emit (board, signals[LEVEL_FINISHED], 0);
+      return;
+    }
 
   board->celebrated = g_slist_sort_with_data (g_slist_copy (board->moveables),
                                               compare_positions, board);
