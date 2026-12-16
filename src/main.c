@@ -572,7 +572,11 @@ static void setup_level (void)
   /* init goal */
   goal_view_render (app->goal);
 
-  /* init clock */
+  /* init clock: only a scored game has a time limit */
+  clock_set_limit (CLOCK (app->clock), app->practice ? 0 : LEVEL_TIME_LIMIT);
+  gtk_widget_set_tooltip_text (app->clock,
+                               app->practice ? NULL
+                                             : _("Finish the level within five minutes to earn points"));
   clock_reset (CLOCK(app->clock));
   clock_start (CLOCK(app->clock));
 
@@ -695,6 +699,15 @@ static void on_dark_changed (AdwStyleManager *style_manager, GParamSpec *pspec, 
     }
 }
 
+static void on_time_limit_reached (Clock *clock, gpointer data)
+{
+  if (app->state == GAME_STATE_NOT_RUNNING || app->practice)
+    return;
+
+  adw_toast_overlay_add_toast (app->toast_overlay,
+                               adw_toast_new (_("Time is up: this level earns no points")));
+}
+
 static void game_init (void)
 {
   g_return_if_fail (app != NULL);
@@ -722,6 +735,9 @@ static void game_init (void)
 
   /* init goal */
   goal_view_init (app->theme, GTK_FIXED (app->fi_goal));
+
+  g_signal_connect (app->clock, "limit-reached",
+                    G_CALLBACK (on_time_limit_reached), NULL);
 
   /* follow the light or dark style */
   g_signal_connect (adw_style_manager_get_default (), "notify::dark",

@@ -25,9 +25,46 @@ struct _Clock
   GtkWidget *label;
   GTimer *timer;
   guint timer_id;
+  gint limit;			/* seconds, 0 for none */
+  gboolean limit_reached;
 };
 
 G_DEFINE_FINAL_TYPE (Clock, clock, GTK_TYPE_WIDGET)
+
+/* the time before the limit at which the clock starts to warn */
+#define WARNING_TIME 60
+
+enum
+{
+  LIMIT_REACHED,
+  N_SIGNALS
+};
+
+static guint signals[N_SIGNALS];
+
+/* colours the time when the limit comes near or has passed, and tells
+ * once when it is reached */
+static void clock_update_limit (Clock *clock, gint secs)
+{
+  gboolean over = clock->limit > 0 && secs >= clock->limit;
+  gboolean near = clock->limit > 0 && !over && secs >= clock->limit - WARNING_TIME;
+
+  if (over)
+    gtk_widget_add_css_class (clock->label, "error");
+  else
+    gtk_widget_remove_css_class (clock->label, "error");
+
+  if (near)
+    gtk_widget_add_css_class (clock->label, "warning");
+  else
+    gtk_widget_remove_css_class (clock->label, "warning");
+
+  if (over && !clock->limit_reached)
+    {
+      clock->limit_reached = TRUE;
+      g_signal_emit (clock, signals[LIMIT_REACHED], 0);
+    }
+}
 
 static void clock_gen_str (Clock *clock)
 {
@@ -44,6 +81,8 @@ static void clock_gen_str (Clock *clock)
 
   gtk_label_set_text (GTK_LABEL (clock->label), timestr);
   g_free (timestr);
+
+  clock_update_limit (clock, secs);
 }
 
 static gboolean clock_timer_callback (gpointer data)
@@ -74,6 +113,11 @@ static void clock_class_init (ClockClass *klass)
   object_class->dispose = clock_dispose;
 
   gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
+
+  /* emitted once when the time passes the limit */
+  signals[LIMIT_REACHED] =
+    g_signal_new ("limit-reached", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
+                  0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 static void clock_init (Clock *clock)
@@ -103,6 +147,17 @@ void clock_reset (Clock *clock)
   if (clock->timer)
     g_timer_start (clock->timer);
 
+  clock->limit_reached = FALSE;
+  clock_gen_str (clock);
+}
+
+/* sets the time, in seconds, the clock warns about; 0 for none */
+void clock_set_limit (Clock *clock, gint limit)
+{
+  g_return_if_fail (clock != NULL);
+
+  clock->limit = MAX (limit, 0);
+  clock->limit_reached = FALSE;
   clock_gen_str (clock);
 }
 
@@ -132,6 +187,8 @@ void clock_start (Clock *clock)
     g_timer_destroy (clock->timer);
 
   clock->timer = g_timer_new ();
+  clock->limit_reached = FALSE;
+  clock_gen_str (clock);
 
   start_timer (clock);
 }
