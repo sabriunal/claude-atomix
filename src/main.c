@@ -27,6 +27,7 @@
 #include "goal-view.h"
 #include "clock.h"
 #include "undo.h"
+#include "scale-bin.h"
 #include <libgnome-games-support.h>
 
 AtomixApp *app;
@@ -725,6 +726,7 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->level = NULL;
   app->app_instance = app_instance;
 
+  g_type_ensure (ATOMIX_TYPE_SCALE_BIN);
   builder = gtk_builder_new_from_resource (RESOURCE_PATH "/ui/window.ui");
 
   app->mainwin = GTK_WIDGET (gtk_builder_get_object (builder, "mainwin"));

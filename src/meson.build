@@ -6,6 +6,7 @@ app_sources = [
     'goal.c', 'goal.h',
     'goal-view.c', 'goal-view.h',
     'clock.c', 'clock.h',
+    'scale-bin.c', 'scale-bin.h',
     resources,
 ]
 

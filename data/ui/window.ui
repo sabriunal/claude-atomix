@@ -40,6 +40,8 @@
   </menu>
   <object class="AdwApplicationWindow" id="mainwin">
     <property name="title" translatable="yes">Atomix</property>
+    <property name="default-width">1000</property>
+    <property name="default-height">760</property>
     <property name="content">
       <object class="AdwToolbarView">
         <child type="top">
@@ -82,28 +84,30 @@
             <property name="margin-start">18</property>
             <property name="margin-end">18</property>
             <child>
-              <object class="GtkOverlay" id="game_overlay">
+              <object class="AtomixScaleBin" id="game_scale_bin">
                 <property name="hexpand">True</property>
                 <property name="vexpand">True</property>
-                <property name="halign">center</property>
-                <property name="valign">center</property>
-                <property name="overflow">hidden</property>
-                <child>
-                  <object class="GtkFixed" id="game_fixed">
-                    <property name="focusable">True</property>
+                <property name="child">
+                  <object class="GtkOverlay" id="game_overlay">
+                    <property name="overflow">hidden</property>
+                    <child>
+                      <object class="GtkFixed" id="game_fixed">
+                        <property name="focusable">True</property>
+                      </object>
+                    </child>
+                    <child type="overlay">
+                      <object class="GtkLabel" id="paused_label">
+                        <property name="visible">False</property>
+                        <property name="label" translatable="yes">Paused</property>
+                        <property name="can-target">False</property>
+                        <style>
+                          <class name="title-1"/>
+                          <class name="logo-overlay"/>
+                        </style>
+                      </object>
+                    </child>
                   </object>
-                </child>
-                <child type="overlay">
-                  <object class="GtkLabel" id="paused_label">
-                    <property name="visible">False</property>
-                    <property name="label" translatable="yes">Paused</property>
-                    <property name="can-target">False</property>
-                    <style>
-                      <class name="title-1"/>
-                      <class name="logo-overlay"/>
-                    </style>
-                  </object>
-                </child>
+                </property>
               </object>
             </child>
             <child>
