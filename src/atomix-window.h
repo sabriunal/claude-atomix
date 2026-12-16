@@ -1,6 +1,4 @@
 /* Atomix -- a little puzzle game about atoms and molecules.
- * Copyright (C) 1999 Jens Finke
- * Copyright (C) 2005 Guilherme de S. Pastore
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,12 +15,24 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
-#ifndef _ATOMIX_MAIN_H_
-#define _ATOMIX_MAIN_H_
+#ifndef _ATOMIX_WINDOW_H_
+#define _ATOMIX_WINDOW_H_
 
-#include <glib/gi18n.h>
-#include "atomix-application.h"
+#include <adwaita.h>
+#include "game.h"
 
-void update_menu_item_state (void);
+G_BEGIN_DECLS
 
-#endif /* _ATOMIX_MAIN_H_ */
+/* the main window: the board, the statistics and the goal */
+#define ATOMIX_TYPE_WINDOW (atomix_window_get_type ())
+G_DECLARE_FINAL_TYPE (AtomixWindow, atomix_window, ATOMIX, WINDOW, AdwApplicationWindow)
+
+AtomixWindow *atomix_window_new (GtkApplication * application);
+
+AtomixGame *atomix_window_get_game (AtomixWindow * window);
+
+void atomix_window_set_theme (AtomixWindow * window, Theme * theme);
+
+G_END_DECLS
+
+#endif /* _ATOMIX_WINDOW_H_ */

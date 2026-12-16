@@ -48,7 +48,7 @@
       </item>
     </section>
   </menu>
-  <object class="AdwApplicationWindow" id="mainwin">
+  <template class="AtomixWindow" parent="AdwApplicationWindow">
     <property name="title" translatable="yes">Atomix</property>
     <property name="default-width">1000</property>
     <property name="default-height">760</property>
@@ -245,6 +245,14 @@
                           </object>
                         </child>
                         <child>
+                          <object class="Clock" id="clock">
+                            <layout>
+                              <property name="column">1</property>
+                              <property name="row">4</property>
+                            </layout>
+                          </object>
+                        </child>
+                        <child>
                           <object class="GtkLabel" id="level_value">
                             <property name="xalign">0</property>
                             <layout>
@@ -308,5 +316,5 @@
         </property>
       </object>
     </property>
-  </object>
+  </template>
 </interface>

@@ -1,6 +1,8 @@
 app_sources = [
     'atomix-application.h',
-    'main.c', 'main.h',
+    'main.c',
+    'atomix-window.c', 'atomix-window.h',
+    'game.c', 'game.h',
     'board-gtk.c', 'board-gtk.h',
     'undo.c', 'undo.h',
     'goal.c', 'goal.h',

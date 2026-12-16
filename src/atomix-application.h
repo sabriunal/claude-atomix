@@ -22,67 +22,23 @@
 #define _ATOMIX_APPLICATION_H_
 
 #include <adwaita.h>
-#include <libgnome-games-support.h>
-#include "theme-manager.h"
 #include "level-manager.h"
-#include "goal.h"
-#include "board-gtk.h"
-#include "goal-view.h"
-#include "atomix-application.h"
+#include "theme.h"
 
-typedef enum
-{
-  GAME_STATE_NOT_RUNNING,
-  GAME_STATE_RUNNING_UNMOVED,
-  GAME_STATE_RUNNING,
-  GAME_STATE_PAUSED
-} GameState;
+G_BEGIN_DECLS
 
-typedef struct
-{
-  GtkWidget *mainwin;
-  GApplication *app_instance;
+/* the parts of the application its window uses */
 
-  GtkWidget *fi_matrix;
-  GtkWidget *fi_goal;
-  GtkWidget *lb_level;
-  GtkWidget *lb_name;
-  GtkWidget *lb_formula;
-  GtkWidget *lb_score;
-  GtkWidget *clock;
-  GtkWidget *game_button;
-  GtkWidget *pause_button;
-  GtkWidget *continue_button;
-  GtkWidget *paused_label;
-  AdwToastOverlay *toast_overlay;
-  AdwToolbarView *toolbar_view;
-  GtkWidget *headerbar;
-  GtkWidget *menu_button;
+LevelManager *atomix_app_get_level_manager (void);
 
-  LevelManager *lm;
-  ThemeManager *tm;
-  Theme *theme;
-  AtomixBoard *board;
-  GoalView *goal_view;
+Theme *atomix_app_get_theme (void);
 
-  GameState state;
-  Level *level;
-  Goal *goal;
-  gint level_no;
-  guint score;
-  guint last_score;		/* score of the last scored game */
-  gboolean has_last_score;
-  guint pending_scores;		/* scores being written */
-  guint score_timeout_id;
-  GtkWidget *stats_stack;
-  GtkWidget *idle_label;
-  gboolean practice;
-  gboolean celebrating;		/* the molecule is built, the level ends soon */		/* a game started from a chosen level: not scored */
-  gint last_level_seconds;
+GSettings *atomix_app_get_settings (void);
 
-  GamesScoresContext *high_scores;
-  GamesScoresCategory *current_category;
-  GSettings *settings;
-} AtomixApp;
+void atomix_app_add_score (guint score);
+
+void atomix_app_show_scores (void);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_APPLICATION_H_ */
