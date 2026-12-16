@@ -71,9 +71,11 @@ GSettings *atomix_app_get_settings (void)
 
 -------------------------------------------------------------- */
 
+/* the scores library takes the category it is given: it gets a
+ * reference of its own */
 static GamesScoresCategory *get_scores_category (const gchar *category_key, void *user_data)
 {
-  return app->current_category;
+  return g_object_ref (app->current_category);
 }
 
 /* The application keeps running, even without a window, while a score is
