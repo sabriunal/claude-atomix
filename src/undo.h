@@ -55,6 +55,8 @@ UndoMove *undo_history_undo (UndoHistory *history);
 
 UndoMove *undo_history_redo (UndoHistory *history);
 
+GList *undo_history_get_moves (UndoHistory *history);
+
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (UndoHistory, undo_history_free)
 
 G_END_DECLS

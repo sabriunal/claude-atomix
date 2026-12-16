@@ -102,6 +102,22 @@ UndoMove *undo_history_undo (UndoHistory *history)
   return g_memdup2 (move, sizeof (UndoMove));
 }
 
+/* Returns the moves made, the first one first. The list is to be freed
+ * with g_list_free(); the moves belong to the history. */
+GList *undo_history_get_moves (UndoHistory *history)
+{
+  GList *moves = NULL;
+  GSList *l;
+
+  g_return_val_if_fail (history != NULL, NULL);
+
+  /* the history keeps the last move first */
+  for (l = history->done; l != NULL; l = l->next)
+    moves = g_list_prepend (moves, l->data);
+
+  return moves;
+}
+
 /* Moves the last undone move back to the moves made, and returns a copy
  * of it, which the caller frees; NULL if no move was undone. */
 UndoMove *undo_history_redo (UndoHistory *history)

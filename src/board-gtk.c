@@ -116,13 +116,24 @@ static void selector_arrows_hide (AtomixBoard *board);
 static void selector_arrows_show (AtomixBoard *board);
 
 
+/* The position of a tile on the canvas. It is kept with the widget, as
+ * GtkFixed knows it only once the widget has been laid out. */
 static void get_item_position (AtomixBoard *board, GtkWidget *item, gint *x, gint *y)
 {
-  double dx = 0, dy = 0;
+  *x = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (item), "x"));
+  *y = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (item), "y"));
+}
 
-  gtk_fixed_get_child_position (board->canvas, item, &dx, &dy);
-  *x = (gint) dx;
-  *y = (gint) dy;
+/* puts a tile on the canvas, or moves it there if it is on it already */
+static void place_item (AtomixBoard *board, GtkWidget *item, gint x, gint y)
+{
+  if (gtk_widget_get_parent (item) == GTK_WIDGET (board->canvas))
+    gtk_fixed_move (board->canvas, item, x, y);
+  else
+    gtk_fixed_put (board->canvas, item, x, y);
+
+  g_object_set_data (G_OBJECT (item), "x", GINT_TO_POINTER (x));
+  g_object_set_data (G_OBJECT (item), "y", GINT_TO_POINTER (y));
 }
 
 static void set_widget_hidden (gpointer widget, gpointer data)
@@ -246,13 +257,13 @@ static gboolean move_item_anim (GtkWidget     *widget,
   if (progress < 1.0) {
     /* ease in and out, so the atom neither jumps off nor stops abruptly */
     progress = (1.0 - cos (G_PI * progress)) / 2.0;
-    gtk_fixed_move (board->canvas, anim->item,
-                    anim->start_x + (anim->end_x - anim->start_x) * progress,
-                    anim->start_y + (anim->end_y - anim->start_y) * progress);
+    place_item (board, anim->item,
+                round (anim->start_x + (anim->end_x - anim->start_x) * progress),
+                round (anim->start_y + (anim->end_y - anim->start_y) * progress));
     return G_SOURCE_CONTINUE;
   }
 
-  gtk_fixed_move (board->canvas, anim->item, anim->end_x, anim->end_y);
+  place_item (board, anim->item, anim->end_x, anim->end_y);
   anim->tick_id = 0;
   anim->item = NULL;
   selector_move_to (board, anim->dest_row, anim->dest_col);
@@ -528,7 +539,7 @@ static GtkWidget *create_tile (AtomixBoard *board, double x, double y, Tile *til
     gtk_widget_set_can_target (item, FALSE);
   }
 
-  gtk_fixed_put (board->canvas, item, x, y);
+  place_item (board, item, x, y);
 
   g_object_set_data_full (G_OBJECT (item), "tile", g_object_ref (tile), g_object_unref);
 
@@ -758,6 +769,87 @@ gboolean atomix_board_redo_move (AtomixBoard *board)
 
   g_signal_emit (board, signals[MOVES_CHANGED], 0);
   return TRUE;
+}
+
+/* Returns the moves made on the level, the first one first, as an array
+ * of (source row, source column, destination row, destination column). */
+GVariant *atomix_board_save_moves (AtomixBoard *board)
+{
+  GVariantBuilder builder;
+  GList *moves, *l;
+
+  g_return_val_if_fail (ATOMIX_IS_BOARD (board), NULL);
+
+  g_variant_builder_init (&builder, G_VARIANT_TYPE ("a(uuuu)"));
+  moves = undo_history_get_moves (board->history);
+  for (l = moves; l != NULL; l = l->next)
+    {
+      UndoMove *move = l->data;
+
+      g_variant_builder_add (&builder, "(uuuu)",
+                             move->src_row, move->src_col, move->dest_row, move->dest_col);
+    }
+  g_list_free (moves);
+
+  return g_variant_builder_end (&builder);
+}
+
+/* Makes the moves saved with atomix_board_save_moves() again, at once,
+ * on the level just started; they can be undone as usual. Stops at the
+ * first move that is not possible, and returns FALSE then. */
+gboolean atomix_board_restore_moves (AtomixBoard *board, GVariant *moves)
+{
+  GVariantIter iter;
+  guint src_row, src_col, dest_row, dest_col;
+  gboolean all_made = TRUE;
+
+  g_return_val_if_fail (ATOMIX_IS_BOARD (board), FALSE);
+  g_return_val_if_fail (g_variant_is_of_type (moves, G_VARIANT_TYPE ("a(uuuu)")), FALSE);
+
+  if (board->sce == NULL)
+    return FALSE;
+
+  stop_item_anim (board);
+
+  g_variant_iter_init (&iter, moves);
+  while (g_variant_iter_next (&iter, "(uuuu)", &src_row, &src_col, &dest_row, &dest_col))
+    {
+      Tile *src = NULL, *dest = NULL;
+      GtkWidget *item = NULL;
+      gboolean possible;
+      gint x, y;
+
+      if (src_row < playfield_get_n_rows (board->sce) && src_col < playfield_get_n_cols (board->sce) &&
+          dest_row < playfield_get_n_rows (board->sce) && dest_col < playfield_get_n_cols (board->sce))
+        {
+          src = playfield_get_tile (board->sce, src_row, src_col);
+          dest = playfield_get_tile (board->sce, dest_row, dest_col);
+          item = get_item_by_row_col (board, src_row, src_col);
+        }
+
+      /* as in move_item(), atoms and walls block the way */
+      possible = src != NULL && tile_get_tile_type (src) == TILE_TYPE_ATOM &&
+                 (dest == NULL || (tile_get_tile_type (dest) != TILE_TYPE_ATOM &&
+                                   tile_get_tile_type (dest) != TILE_TYPE_WALL)) &&
+                 item != NULL;
+      g_clear_object (&src);
+      g_clear_object (&dest);
+
+      if (!possible)
+        {
+          all_made = FALSE;
+          break;
+        }
+
+      playfield_swap_tiles (board->sce, src_row, src_col, dest_row, dest_col);
+      convert_to_canvas (board->theme, board->env, dest_row, dest_col, &x, &y);
+      place_item (board, item, x, y);
+      undo_history_push (board->history, item, src_row, src_col, dest_row, dest_col);
+    }
+
+  g_signal_emit (board, signals[MOVES_CHANGED], 0);
+
+  return all_made;
 }
 
 void atomix_board_show_logo (AtomixBoard *board, gboolean visible)

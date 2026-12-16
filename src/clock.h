@@ -34,6 +34,7 @@ void clock_resume (Clock *);
 gint clock_get_elapsed (Clock *);
 void clock_stop (Clock *);
 void clock_set_limit (Clock *, gint limit);
+void clock_add_time (Clock *, gint seconds);
 
 G_END_DECLS
 

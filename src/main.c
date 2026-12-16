@@ -94,6 +94,17 @@ static void verb_GameResume_cb (GSimpleAction *action, GVariant *variant, gpoint
   setup_level ();
   app->state = GAME_STATE_RUNNING_UNMOVED;
 
+  /* continue the level where it was left */
+  {
+    g_autoptr (GVariant) moves = g_settings_get_value (app->settings, "saved-moves");
+
+    if (!atomix_board_restore_moves (app->board, moves))
+      g_warning ("Some moves of the saved game could not be made again");
+    clock_add_time (CLOCK (app->clock), g_settings_get_int (app->settings, "saved-time"));
+    app->state = atomix_board_can_undo (app->board) ? GAME_STATE_RUNNING
+                                                    : GAME_STATE_RUNNING_UNMOVED;
+  }
+
   update_menu_item_state ();
   update_statistics ();
   gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
@@ -611,8 +622,8 @@ static gint get_saved_level (void)
   return index;
 }
 
-/* saves the scored game being played, to be continued at the start of
- * its current level with the score it had then */
+/* saves the scored game being played, to be continued later where it
+ * was left: the level, the moves made on it and the time spent on it */
 static void save_progress (void)
 {
   gint index;
@@ -626,12 +637,16 @@ static void save_progress (void)
 
   g_settings_set_int (app->settings, "saved-level", index);
   g_settings_set_uint (app->settings, "saved-score", app->score);
+  g_settings_set_value (app->settings, "saved-moves", atomix_board_save_moves (app->board));
+  g_settings_set_int (app->settings, "saved-time", clock_get_elapsed (CLOCK (app->clock)));
 }
 
 static void clear_progress (void)
 {
   g_settings_set_int (app->settings, "saved-level", -1);
   g_settings_set_uint (app->settings, "saved-score", 0);
+  g_settings_reset (app->settings, "saved-moves");
+  g_settings_reset (app->settings, "saved-time");
 }
 
 

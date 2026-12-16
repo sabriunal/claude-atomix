@@ -26,6 +26,7 @@ struct _Clock
   GTimer *timer;
   guint timer_id;
   gint limit;			/* seconds, 0 for none */
+  gint offset;			/* seconds counted before the timer started */
   gboolean limit_reached;
 };
 
@@ -74,6 +75,7 @@ static void clock_gen_str (Clock *clock)
 
   if (clock->timer)
     secs = g_timer_elapsed (clock->timer, NULL);
+  secs += clock->offset;
 
   dtm = g_date_time_new_from_unix_utc (secs);
   timestr = g_date_time_format (dtm, "%M:%S");
@@ -147,6 +149,7 @@ void clock_reset (Clock *clock)
   if (clock->timer)
     g_timer_start (clock->timer);
 
+  clock->offset = 0;
   clock->limit_reached = FALSE;
   clock_gen_str (clock);
 }
@@ -187,6 +190,7 @@ void clock_start (Clock *clock)
     g_timer_destroy (clock->timer);
 
   clock->timer = g_timer_new ();
+  clock->offset = 0;
   clock->limit_reached = FALSE;
   clock_gen_str (clock);
 
@@ -209,7 +213,19 @@ void clock_stop (Clock *clock)
 
 gint clock_get_elapsed (Clock *clock)
 {
+  gint secs = clock->offset;
+
   if (clock->timer)
-    return g_timer_elapsed (clock->timer, NULL);
-  return 0;
+    secs += g_timer_elapsed (clock->timer, NULL);
+  return secs;
+}
+
+/* counts the time as if the clock had started earlier, for a level that
+ * is continued */
+void clock_add_time (Clock *clock, gint seconds)
+{
+  g_return_if_fail (clock != NULL);
+
+  clock->offset += MAX (seconds, 0);
+  clock_gen_str (clock);
 }
