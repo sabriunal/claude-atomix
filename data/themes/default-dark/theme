@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<theme name="default-dark">
+  <bgcolor_rgb red="139" green="139" blue="139"/>
+
+  <icon src="floor.svg"/>
+  <icon src="../default/shadow-top.svg"           alpha="77"/>
+  <icon src="../default/shadow-top-left.svg"      alpha="77"/>
+  <icon src="../default/shadow-left.svg"          alpha="77"/>
+  <icon src="../default/shadow-bottom-right.svg"  alpha="77"/>
+  <icon src="../default/shadow-left-top.svg"      alpha="77"/>
+  <icon src="../default/shadow-top-left-both.svg" alpha="77"/>
+  <icon src="../default/atom-h.svg"/>
+  <icon src="../default/atom-o.svg"/>
+  <icon src="../default/atom-c.svg"/>
+  <icon src="../default/link-top.svg"/>
+  <icon src="../default/link-top-right.svg"/>
+  <icon src="../default/link-right.svg"/>
+  <icon src="../default/link-bottom-right.svg"/>
+  <icon src="../default/link-bottom.svg"/>
+  <icon src="../default/link-bottom-left.svg"/>
+  <icon src="../default/link-left.svg"/>
+  <icon src="../default/link-top-left.svg"/>
+  <icon src="../default/link-top-double.svg"/>
+  <icon src="../default/link-right-double.svg"/>
+  <icon src="../default/link-bottom-double.svg"/>
+  <icon src="../default/link-left-double.svg"/>
+  <icon src="../default/wall-single.svg"/>
+  <icon src="../default/wall-vertical-bottom-end.svg"/>
+  <icon src="../default/wall-bottom-left.svg"/>
+  <icon src="../default/wall-vertical-top-end.svg"/>
+  <icon src="../default/wall-vertical.svg"/>
+  <icon src="../default/wall-top-left.svg"/>
+  <icon src="../default/wall-vertical-rightx.svg"/>
+  <icon src="../default/wall-bottom-right.svg"/>
+  <icon src="../default/wall-horizontal.svg"/>
+  <icon src="../default/wall-horizontal-topx.svg"/>
+  <icon src="../default/wall-top-right.svg"/>
+  <icon src="../default/wall-vertical-leftx.svg"/>
+  <icon src="../default/wall-horizontal-bottomx.svg"/>
+  <icon src="../default/wall-horizontal-right-end.svg"/>
+  <icon src="../default/wall-horizontal-left-end.svg"/>
+  <icon src="../default/cursor.svg"/>
+  <icon src="../default/arrow-left.svg"/>
+  <icon src="../default/arrow-right.svg"/>
+  <icon src="../default/arrow-top.svg"/>
+  <icon src="../default/arrow-bottom.svg"/>
+
+  <decor src="../default/decor-liquid.svg" base="floor" alpha="200"/>
+  <decor src="decor-holes.svg" base="floor"/>
+  <decor src="../default/decor-fence.svg"  base="wall-horizontal"/>
+</theme>

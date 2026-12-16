@@ -628,6 +628,38 @@ static void atomix_exit (void)
   g_settings_sync ();
 }
 
+/* the theme that suits the style of the application, light or dark */
+static const gchar *get_theme_name (void)
+{
+  if (adw_style_manager_get_dark (adw_style_manager_get_default ()))
+    return "default-dark";
+
+  return "default";
+}
+
+static void on_dark_changed (AdwStyleManager *style_manager, GParamSpec *pspec, gpointer data)
+{
+  Theme *theme;
+
+  if (app == NULL || app->tm == NULL)
+    return;
+
+  theme = theme_manager_get_theme (app->tm, get_theme_name ());
+  if (theme == NULL)
+    return;
+
+  g_clear_object (&app->theme);
+  app->theme = theme;
+
+  board_gtk_set_theme (app->theme);
+  goal_view_set_theme (app->theme);
+  if (app->goal != NULL)
+    {
+      goal_view_clear ();
+      goal_view_render (app->goal);
+    }
+}
+
 static void game_init (void)
 {
   g_return_if_fail (app != NULL);
@@ -635,7 +667,9 @@ static void game_init (void)
   /* init theme manager */
   app->tm = theme_manager_new ();
   theme_manager_init_themes (app->tm);
-  app->theme = theme_manager_get_theme (app->tm, "default");
+  app->theme = theme_manager_get_theme (app->tm, get_theme_name ());
+  if (app->theme == NULL)
+    app->theme = theme_manager_get_theme (app->tm, "default");
   g_assert (app->theme != NULL);
 
   /* init level manager */
@@ -653,6 +687,10 @@ static void game_init (void)
 
   /* init goal */
   goal_view_init (app->theme, GTK_FIXED (app->fi_goal));
+
+  /* follow the light or dark style */
+  g_signal_connect (adw_style_manager_get_default (), "notify::dark",
+                    G_CALLBACK (on_dark_changed), NULL);
 
   /* update user visible information */
   app->state = GAME_STATE_NOT_RUNNING;

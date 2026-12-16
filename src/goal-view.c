@@ -40,6 +40,14 @@ void goal_view_init (Theme *theme, GtkFixed *fixed)
   goal_theme = theme;
 }
 
+/* uses another theme from now on: the goal has to be rendered again */
+void goal_view_set_theme (Theme *theme)
+{
+  g_return_if_fail (IS_THEME (theme));
+
+  goal_theme = theme;
+}
+
 void goal_view_render (Goal *goal)
 {
   goal_view_clear ();

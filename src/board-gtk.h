@@ -31,6 +31,8 @@
 
 void board_gtk_init (Theme * theme, gpointer canvas);
 
+void board_gtk_set_theme (Theme * theme);
+
 void board_gtk_init_level (PlayField * env, PlayField * sce, Goal * goal);
 
 void board_gtk_destroy (void);

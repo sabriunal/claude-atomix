@@ -433,7 +433,6 @@ static void create_background_floor (void)
   tile = tile_new (TILE_TYPE_FLOOR);
   tile_set_base_id (tile, quark);
   pixbuf = theme_get_tile_image (board_theme, tile);
-  g_object_unref (tile);
 
   /* all the floor tiles share one texture */
   texture = create_texture_from_pixbuf (pixbuf);
@@ -442,11 +441,58 @@ static void create_background_floor (void)
     for (col = 0; col < BGR_FLOOR_COLS; col++) {
       item = create_picture_from_texture (texture, tile_width);
       gtk_widget_set_can_target (item, FALSE);
+      g_object_set_data_full (G_OBJECT (item), "tile", g_object_ref (tile), g_object_unref);
       gtk_fixed_put (GTK_FIXED (board_canvas), item, col * tile_width, row * tile_height);
     }
 
   g_object_unref (texture);
   g_object_unref (pixbuf);
+  g_object_unref (tile);
+}
+
+/* Draws the board with another theme, for example when the style changes
+ * to dark. The tiles keep their widgets, so the positions of the atoms,
+ * the selection and the moves to undo all stay as they are. */
+void board_gtk_set_theme (Theme *theme)
+{
+  GHashTable *textures;
+  GtkWidget *child;
+
+  g_return_if_fail (IS_THEME (theme));
+
+  g_object_ref (theme);
+  g_clear_object (&board_theme);
+  board_theme = theme;
+
+  /* widgets that show the same tile, like the floor, share a texture */
+  textures = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+
+  for (child = gtk_widget_get_first_child (GTK_WIDGET (board_canvas));
+       child != NULL;
+       child = gtk_widget_get_next_sibling (child))
+    {
+      Tile *tile = g_object_get_data (G_OBJECT (child), "tile");
+      GdkTexture *texture;
+
+      if (tile == NULL || !GTK_IS_IMAGE (child))
+        continue;
+
+      texture = g_hash_table_lookup (textures, tile);
+      if (texture == NULL)
+        {
+          GdkPixbuf *pixbuf = theme_get_tile_image (board_theme, tile);
+
+          if (pixbuf == NULL)
+            continue;
+          texture = create_texture_from_pixbuf (pixbuf);
+          g_hash_table_insert (textures, tile, texture);
+          g_object_unref (pixbuf);
+        }
+
+      gtk_image_set_from_paintable (GTK_IMAGE (child), GDK_PAINTABLE (texture));
+    }
+
+  g_hash_table_destroy (textures);
 }
 
 void board_gtk_init (Theme * theme, gpointer canvas)

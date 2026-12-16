@@ -7,17 +7,19 @@
 # the Free Software Foundation; either version 2 of the License, or
 # (at your option) any later version.
 #
-# Generates the SVG tiles of the default theme.
+# Generates the SVG tiles of the default theme, and the dark variant of
+# it, which has its own floor and shares every other tile.
 #
 # Every tile is drawn on a 32x32 canvas, the logical tile size of the
 # game. The game renders the tiles at a higher resolution, so they stay
 # sharp when the board is scaled up.
 #
-# Usage: tools/generate-theme.py [output directory]
-#        (default: data/themes/default)
+# Usage: tools/generate-theme.py [themes directory]
+#        (default: data/themes)
 
 import math
 import os
+import re
 import sys
 
 SIZE = 32
@@ -54,13 +56,20 @@ def linear(gid, x1, y1, x2, y2, stops):
 
 # ---------------------------------------------------------------- floor
 
-def floor():
+# colours of the floor, and of the pits in it
+LIGHT_FLOOR = {"fill": "#eae8e3", "light": "#f4f3f0", "dark": "#a3a19c",
+               "hole": "#cfccc5", "hole_shade": "#9d9a93", "hole_light": "#ffffff"}
+DARK_FLOOR = {"fill": "#3a3937", "light": "#484745", "dark": "#232221",
+              "hole": "#2b2a28", "hole_shade": "#191817", "hole_light": "#5e5c59"}
+
+
+def floor(colours):
     body = (
-        '<rect width="32" height="32" fill="#eae8e3"/>\n'
-        '<rect x="0" y="0" width="32" height="1" fill="#f4f3f0"/>\n'
-        '<rect x="0" y="0" width="1" height="32" fill="#f4f3f0"/>\n'
-        '<rect x="0" y="31" width="32" height="1" fill="#a3a19c"/>\n'
-        '<rect x="31" y="0" width="1" height="32" fill="#a3a19c"/>\n'
+        f'<rect width="32" height="32" fill="{colours["fill"]}"/>\n'
+        f'<rect x="0" y="0" width="32" height="1" fill="{colours["light"]}"/>\n'
+        f'<rect x="0" y="0" width="1" height="32" fill="{colours["light"]}"/>\n'
+        f'<rect x="0" y="31" width="32" height="1" fill="{colours["dark"]}"/>\n'
+        f'<rect x="31" y="0" width="1" height="32" fill="{colours["dark"]}"/>\n'
     )
     return svg(body)
 
@@ -327,15 +336,15 @@ def decor_fence():
     return svg(body)
 
 
-def decor_holes():
+def decor_holes(colours):
     # small pits in the floor
     def hole(x, y, w, h):
         return (
-            f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" fill="#cfccc5"/>\n'
+            f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" fill="{colours["hole"]}"/>\n'
             f'<path d="M{x:g} {y + h:g} V{y:g} H{x + w:g}" fill="none" '
-            'stroke="#9d9a93" stroke-width="0.8"/>\n'
+            f'stroke="{colours["hole_shade"]}" stroke-width="0.8"/>\n'
             f'<path d="M{x:g} {y + h:g} H{x + w:g} V{y:g}" fill="none" '
-            'stroke="#ffffff" stroke-width="0.8"/>\n'
+            f'stroke="{colours["hole_light"]}" stroke-width="0.8"/>\n'
         )
     return svg(hole(6.5, 11, 2.5, 2.5) + hole(11, 6, 2.5, 2.5) + hole(17.5, 19, 7, 6.5))
 
@@ -364,12 +373,41 @@ def decor_liquid():
 
 # ---------------------------------------------------------------- main
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "data", "themes", "default")
+def write_tiles(out, tiles):
+    os.makedirs(out, exist_ok=True)
+    for name, content in sorted(tiles.items()):
+        with open(os.path.join(out, name + ".svg"), "w") as f:
+            f.write(content)
+    print(f"{len(tiles)} tiles written to {os.path.normpath(out)}")
 
-    tiles = {"floor": floor(), "cursor": cursor(),
-             "decor-fence": decor_fence(), "decor-holes": decor_holes(),
+
+def write_dark_theme(themes, tiles):
+    """The dark theme has its own floor; its theme file refers to the
+    default theme for every other image."""
+    with open(os.path.join(themes, "default", "theme")) as f:
+        description = f.read()
+
+    def source(match):
+        name = match.group(1)
+        if name[:-len(".svg")] in tiles:
+            return f'src="{name}"'
+        return f'src="../default/{name}"'
+
+    description = description.replace('<theme name="default">', '<theme name="default-dark">')
+    description = re.sub(r'src="([^"]+)"', source, description)
+
+    out = os.path.join(themes, "default-dark")
+    write_tiles(out, tiles)
+    with open(os.path.join(out, "theme"), "w") as f:
+        f.write(description)
+
+
+def main():
+    themes = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "data", "themes")
+
+    tiles = {"floor": floor(LIGHT_FLOOR), "cursor": cursor(),
+             "decor-fence": decor_fence(), "decor-holes": decor_holes(LIGHT_FLOOR),
              "decor-liquid": decor_liquid()}
     for name, connected in WALLS.items():
         tiles[name] = wall(connected)
@@ -384,10 +422,8 @@ def main():
     for d in ("top", "right", "bottom", "left"):
         tiles[f"arrow-{d}"] = arrow(d)
 
-    for name, content in sorted(tiles.items()):
-        with open(os.path.join(out, name + ".svg"), "w") as f:
-            f.write(content)
-    print(f"{len(tiles)} tiles written to {os.path.normpath(out)}")
+    write_tiles(os.path.join(themes, "default"), tiles)
+    write_dark_theme(themes, {"floor": floor(DARK_FLOOR), "decor-holes": decor_holes(DARK_FLOOR)})
 
 
 if __name__ == "__main__":

@@ -27,6 +27,8 @@
 
 void goal_view_init (Theme * theme, GtkFixed * fixed);
 
+void goal_view_set_theme (Theme * theme);
+
 void goal_view_render (Goal * goal);
 
 void goal_view_clear (void);
