@@ -4,7 +4,7 @@
 
 > This is 100% (Claude Code) port of GNOME Atomix. Not intended to be published on any software store. 
 
-![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-atomix/735fcd3dc4198d1925b3c5f514d60e9eacdfa3b3/data/screenshot.png)
+![Screenshot](https://raw.githubusercontent.com/sabriunal/claude-atomix/0e5a23df02ca56a273e3eeaa00f6a73680e7565d/data/screenshot.png)
 
 ---
 
@@ -17,6 +17,33 @@ Application ID: `io.github.sabriunal.claude-atomix`
 This port is not affiliated with the GNOME project and is maintained
 separately from the upstream repository.
 
+## Features
+
+- Sharp SVG tiles on a board that grows with the window, and fullscreen
+  mode (F11)
+- A dark theme that follows the system style
+- A game in progress is saved and can be continued later
+- Every level adds one point for each second left of its five minutes;
+  a notification tells the time and the points when a level is finished
+- Any level can be chosen from the level list and played for practice;
+  practice games earn no points
+- Keyboard and mouse controls, undo, pause and a scores dialog
+
+## Playing
+
+Select an atom by clicking it, or move the cursor with the arrow keys and
+press Enter. Then click an arrow, or press an arrow key, to push it. Build
+the molecule shown on the right to finish the level.
+
+| Key | Action |
+| --- | --- |
+| Ctrl+N | New game |
+| Ctrl+P | Pause or continue |
+| Ctrl+L | Select a level |
+| Ctrl+Z | Undo a move |
+| F11 | Toggle fullscreen |
+| Escape | Release the selected atom |
+
 ## Building
 
 With Flatpak:
@@ -24,12 +51,20 @@ With Flatpak:
     flatpak run org.flatpak.Builder --user --install --force-clean build-dir io.github.sabriunal.claude-atomix.yaml
     flatpak run io.github.sabriunal.claude-atomix
 
-With Meson (requires GTK ≥ 4.18, libadwaita ≥ 1.8, gdk-pixbuf, libgee and
-Vala; libgnome-games-support is bundled as a subproject):
+With Meson (requires GTK ≥ 4.18, libadwaita ≥ 1.8, gdk-pixbuf,
+librsvg ≥ 2.52, libgee and Vala; libgnome-games-support is bundled as a
+subproject):
 
     meson setup _build
     meson compile -C _build
     meson test -C _build
+
+## Theme
+
+The tiles in `data/themes/default` and `data/themes/default-dark` are
+generated. To change them, edit `tools/generate-theme.py` and run it:
+
+    tools/generate-theme.py
 
 ## Credits
 
