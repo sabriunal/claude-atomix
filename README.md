@@ -22,12 +22,18 @@ separately from the upstream repository.
 - Sharp SVG tiles on a board that grows with the window, and fullscreen
   mode (F11)
 - Dark and high contrast themes that follow the system style
-- A game in progress is saved and can be continued later
+- A game in progress is saved when the window closes and continues where
+  it was left: the level, the moves made on it and the time spent
 - Every level adds one point for each second left of its five minutes;
-  a notification tells the time and the points when a level is finished
+  the clock warns when the time is up, and a notification tells the time
+  and the points when a level is finished
+- The atoms of a finished molecule celebrate before the next level starts
 - Any level can be chosen from the level list and played for practice;
-  practice games earn no points
+  practice games earn no points. The list marks the levels finished at
+  least once
 - Keyboard and mouse controls, undo and redo, pause and a scores dialog
+- Follows the system setting to reduce animations
+- The window opens with the size it had when it was closed
 
 ## Playing
 
@@ -46,6 +52,8 @@ right to finish the level.
 | F11 | Toggle fullscreen |
 | Tab, Shift+Tab | Go to the next or the previous atom |
 | Escape | Release the selected atom |
+| Ctrl+Q | Quit; a scored game is saved |
+| Shift+F1 | About Atomix |
 
 ## Building
 
@@ -66,9 +74,22 @@ subproject):
 
 The tiles in `data/themes` are generated: the default theme, and its dark
 and high contrast variants (`default-dark`, `default-hc` and
-`default-hc-dark`), which have their own floor. To change them, edit `tools/generate-theme.py` and run it:
+`default-hc-dark`), which have their own floor. To change them, edit
+`tools/generate-theme.py` and run it:
 
     tools/generate-theme.py
+
+## Source layout
+
+| File | Contents |
+| --- | --- |
+| `src/main.c` | Starts the application |
+| `src/atomix-application.c` | `AtomixApplication`: levels, themes, settings, scores and application actions |
+| `src/atomix-window.c` | `AtomixWindow`: the window built from `data/ui/window.ui`, its actions, the level list and the statistics |
+| `src/game.c` | `AtomixGame`: the game state, scoring and the saved game |
+| `src/board-gtk.c` | `AtomixBoard`: the board, moving atoms, animation and the celebration |
+| `src/undo.c`, `src/goal-view.c`, `src/clock.c` | Move history, the molecule preview and the level clock |
+| `src/level*.c`, `src/theme*.c`, `src/playfield.c`, `src/tile.c` | Loading levels and themes, and the board model |
 
 ## Credits
 
