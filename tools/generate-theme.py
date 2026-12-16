@@ -59,6 +59,9 @@ def linear(gid, x1, y1, x2, y2, stops):
 # colours of the floor, and of the pits in it
 LIGHT_FLOOR = {"fill": "#eae8e3", "light": "#f4f3f0", "dark": "#a3a19c",
                "hole": "#cfccc5", "hole_shade": "#9d9a93", "hole_light": "#ffffff"}
+# the dark floor needs darker shadows to show them as well as the light one
+DARK_SHADOW_ALPHA = 180
+
 DARK_FLOOR = {"fill": "#3a3937", "light": "#484745", "dark": "#232221",
               "hole": "#2b2a28", "hole_shade": "#191817", "hole_light": "#5e5c59"}
 
@@ -395,6 +398,8 @@ def write_dark_theme(themes, tiles):
 
     description = description.replace('<theme name="default">', '<theme name="default-dark">')
     description = re.sub(r'src="([^"]+)"', source, description)
+    description = re.sub(r'(src="[^"]*shadow-[^"]*"\s+alpha=")\d+"',
+                         rf'\g<1>{DARK_SHADOW_ALPHA}"', description)
 
     out = os.path.join(themes, "default-dark")
     write_tiles(out, tiles)

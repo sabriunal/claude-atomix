@@ -3,12 +3,12 @@
   <bgcolor_rgb red="139" green="139" blue="139"/>
 
   <icon src="floor.svg"/>
-  <icon src="../default/shadow-top.svg"           alpha="77"/>
-  <icon src="../default/shadow-top-left.svg"      alpha="77"/>
-  <icon src="../default/shadow-left.svg"          alpha="77"/>
-  <icon src="../default/shadow-bottom-right.svg"  alpha="77"/>
-  <icon src="../default/shadow-left-top.svg"      alpha="77"/>
-  <icon src="../default/shadow-top-left-both.svg" alpha="77"/>
+  <icon src="../default/shadow-top.svg"           alpha="180"/>
+  <icon src="../default/shadow-top-left.svg"      alpha="180"/>
+  <icon src="../default/shadow-left.svg"          alpha="180"/>
+  <icon src="../default/shadow-bottom-right.svg"  alpha="180"/>
+  <icon src="../default/shadow-left-top.svg"      alpha="180"/>
+  <icon src="../default/shadow-top-left-both.svg" alpha="180"/>
   <icon src="../default/atom-h.svg"/>
   <icon src="../default/atom-o.svg"/>
   <icon src="../default/atom-c.svg"/>
