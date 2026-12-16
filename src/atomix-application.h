@@ -27,17 +27,22 @@
 
 G_BEGIN_DECLS
 
-/* the parts of the application its window uses */
+/* the application: the levels, the themes, the settings and the scores
+ * its window shares */
+#define ATOMIX_TYPE_APPLICATION (atomix_application_get_type ())
+G_DECLARE_FINAL_TYPE (AtomixApplication, atomix_application, ATOMIX, APPLICATION, AdwApplication)
 
-LevelManager *atomix_app_get_level_manager (void);
+AtomixApplication *atomix_application_new (void);
 
-Theme *atomix_app_get_theme (void);
+LevelManager *atomix_application_get_level_manager (AtomixApplication * app);
 
-GSettings *atomix_app_get_settings (void);
+Theme *atomix_application_get_theme (AtomixApplication * app);
 
-void atomix_app_add_score (guint score);
+GSettings *atomix_application_get_settings (AtomixApplication * app);
 
-void atomix_app_show_scores (void);
+void atomix_application_add_score (AtomixApplication * app, guint score);
+
+void atomix_application_show_scores (AtomixApplication * app);
 
 G_END_DECLS
 

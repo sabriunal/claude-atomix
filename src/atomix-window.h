@@ -19,6 +19,7 @@
 #define _ATOMIX_WINDOW_H_
 
 #include <adwaita.h>
+#include "atomix-application.h"
 #include "game.h"
 
 G_BEGIN_DECLS
@@ -27,7 +28,7 @@ G_BEGIN_DECLS
 #define ATOMIX_TYPE_WINDOW (atomix_window_get_type ())
 G_DECLARE_FINAL_TYPE (AtomixWindow, atomix_window, ATOMIX, WINDOW, AdwApplicationWindow)
 
-AtomixWindow *atomix_window_new (GtkApplication * application);
+AtomixWindow *atomix_window_new (AtomixApplication * application);
 
 AtomixGame *atomix_window_get_game (AtomixWindow * window);
 

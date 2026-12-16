@@ -58,6 +58,11 @@ struct _AtomixWindow
 
 G_DEFINE_FINAL_TYPE (AtomixWindow, atomix_window, ADW_TYPE_APPLICATION_WINDOW)
 
+static AtomixApplication *get_application (AtomixWindow *self)
+{
+  return ATOMIX_APPLICATION (gtk_window_get_application (GTK_WINDOW (self)));
+}
+
 static void update_actions (AtomixWindow *self);
 static void update_statistics (AtomixWindow *self);
 
@@ -138,7 +143,9 @@ static void game_redo_cb (GSimpleAction *action, GVariant *parameter, gpointer d
 
 static void game_scores_cb (GSimpleAction *action, GVariant *parameter, gpointer data)
 {
-  atomix_app_show_scores ();
+  AtomixWindow *self = data;
+
+  atomix_application_show_scores (get_application (self));
 }
 
 static void fullscreen_cb (GSimpleAction *action, GVariant *state, gpointer data)
@@ -178,7 +185,7 @@ static void add_row_icon (GtkWidget *row, const gchar *icon_name, const gchar *l
 static void level_select_cb (GSimpleAction *action, GVariant *parameter, gpointer data)
 {
   AtomixWindow *self = data;
-  LevelManager *lm = atomix_app_get_level_manager ();
+  LevelManager *lm = atomix_application_get_level_manager (get_application (self));
   Level *current_level = atomix_game_get_level (self->game);
   AdwDialog *dialog;
   GtkWidget *toolbar, *page, *group;
@@ -439,8 +446,11 @@ static void on_all_levels_finished (AtomixGame *game, guint score, AtomixWindow 
 
 static void on_game_ended (AtomixGame *game, guint score, AtomixWindow *self)
 {
-  if (score > 0)
-    atomix_app_add_score (score);
+  AtomixApplication *app = get_application (self);
+
+  /* the window may have left the application when it closes */
+  if (score > 0 && app != NULL)
+    atomix_application_add_score (app, score);
 }
 
 static void on_time_up (AtomixGame *game, AtomixWindow *self)
@@ -621,11 +631,17 @@ static void atomix_window_init (AtomixWindow *self)
   gtk_event_controller_set_propagation_phase (motion, GTK_PHASE_CAPTURE);
   g_signal_connect (motion, "motion", G_CALLBACK (on_pointer_motion), self);
   gtk_widget_add_controller (GTK_WIDGET (self), motion);
+}
 
-  self->settings = g_object_ref (atomix_app_get_settings ());
+/* the game is set up once the window belongs to the application, whose
+ * levels, theme and settings it uses */
+static void setup_game (AtomixWindow *self, AtomixApplication *app)
+{
+  self->settings = g_object_ref (atomix_application_get_settings (app));
   restore_window_state (self);
 
-  self->game = atomix_game_new (atomix_app_get_level_manager (), atomix_app_get_theme (),
+  self->game = atomix_game_new (atomix_application_get_level_manager (app),
+                                atomix_application_get_theme (app),
                                 self->settings,
                                 GTK_FIXED (self->game_fixed), GTK_FIXED (self->preview_fixed),
                                 CLOCK (self->clock));
@@ -640,7 +656,14 @@ static void atomix_window_init (AtomixWindow *self)
   focus_board (self);
 }
 
-AtomixWindow *atomix_window_new (GtkApplication *application)
+AtomixWindow *atomix_window_new (AtomixApplication *application)
 {
-  return g_object_new (ATOMIX_TYPE_WINDOW, "application", application, NULL);
+  AtomixWindow *self;
+
+  g_return_val_if_fail (ATOMIX_IS_APPLICATION (application), NULL);
+
+  self = g_object_new (ATOMIX_TYPE_WINDOW, "application", application, NULL);
+  setup_game (self, application);
+
+  return self;
 }

@@ -1,5 +1,5 @@
 app_sources = [
-    'atomix-application.h',
+    'atomix-application.c', 'atomix-application.h',
     'main.c',
     'atomix-window.c', 'atomix-window.h',
     'game.c', 'game.h',
