@@ -7,8 +7,8 @@
 # the Free Software Foundation; either version 2 of the License, or
 # (at your option) any later version.
 #
-# Generates the SVG tiles of the default theme, and the dark variant of
-# it, which has its own floor and shares every other tile.
+# Generates the SVG tiles of the default theme, and its dark and high
+# contrast variants, which have their own floor and share every other tile.
 #
 # Every tile is drawn on a 32x32 canvas, the logical tile size of the
 # game. The game renders the tiles at a higher resolution, so they stay
@@ -64,6 +64,15 @@ DARK_SHADOW_ALPHA = 180
 
 DARK_FLOOR = {"fill": "#3a3937", "light": "#484745", "dark": "#232221",
               "hole": "#2b2a28", "hole_shade": "#191817", "hole_light": "#5e5c59"}
+
+# for the high contrast style: a plain floor with clear lines between the
+# tiles, and strong shadows
+HC_LIGHT_FLOOR = {"fill": "#ffffff", "light": "#ffffff", "dark": "#5e5c64",
+                  "hole": "#d0cfcc", "hole_shade": "#5e5c64", "hole_light": "#ffffff"}
+HC_LIGHT_SHADOW_ALPHA = 140
+HC_DARK_FLOOR = {"fill": "#1e1e1e", "light": "#1e1e1e", "dark": "#9a9996",
+                 "hole": "#000000", "hole_shade": "#000000", "hole_light": "#9a9996"}
+HC_DARK_SHADOW_ALPHA = 230
 
 
 def floor(colours):
@@ -384,9 +393,10 @@ def write_tiles(out, tiles):
     print(f"{len(tiles)} tiles written to {os.path.normpath(out)}")
 
 
-def write_dark_theme(themes, tiles):
-    """The dark theme has its own floor; its theme file refers to the
-    default theme for every other image."""
+def write_variant(themes, name, tiles, shadow_alpha=None):
+    """A variant of the default theme, like the dark one, has its own
+    floor; its theme file refers to the default theme for every other
+    image."""
     with open(os.path.join(themes, "default", "theme")) as f:
         description = f.read()
 
@@ -396,12 +406,13 @@ def write_dark_theme(themes, tiles):
             return f'src="{name}"'
         return f'src="../default/{name}"'
 
-    description = description.replace('<theme name="default">', '<theme name="default-dark">')
+    description = description.replace('<theme name="default">', f'<theme name="{name}">')
     description = re.sub(r'src="([^"]+)"', source, description)
-    description = re.sub(r'(src="[^"]*shadow-[^"]*"\s+alpha=")\d+"',
-                         rf'\g<1>{DARK_SHADOW_ALPHA}"', description)
+    if shadow_alpha is not None:
+        description = re.sub(r'(src="[^"]*shadow-[^"]*"\s+alpha=")\d+"',
+                             rf'\g<1>{shadow_alpha}"', description)
 
-    out = os.path.join(themes, "default-dark")
+    out = os.path.join(themes, name)
     write_tiles(out, tiles)
     with open(os.path.join(out, "theme"), "w") as f:
         f.write(description)
@@ -428,7 +439,11 @@ def main():
         tiles[f"arrow-{d}"] = arrow(d)
 
     write_tiles(os.path.join(themes, "default"), tiles)
-    write_dark_theme(themes, {"floor": floor(DARK_FLOOR), "decor-holes": decor_holes(DARK_FLOOR)})
+    for name, colours, shadow_alpha in (("default-dark", DARK_FLOOR, DARK_SHADOW_ALPHA),
+                                        ("default-hc", HC_LIGHT_FLOOR, HC_LIGHT_SHADOW_ALPHA),
+                                        ("default-hc-dark", HC_DARK_FLOOR, HC_DARK_SHADOW_ALPHA)):
+        write_variant(themes, name, {"floor": floor(colours), "decor-holes": decor_holes(colours)},
+                      shadow_alpha)
 
 
 if __name__ == "__main__":

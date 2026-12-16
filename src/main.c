@@ -856,16 +856,20 @@ static void atomix_exit (void)
   g_settings_sync ();
 }
 
-/* the theme that suits the style of the application, light or dark */
+/* the theme that suits the style of the application: light or dark, and
+ * with high contrast or not */
 static const gchar *get_theme_name (void)
 {
-  if (adw_style_manager_get_dark (adw_style_manager_get_default ()))
-    return "default-dark";
+  AdwStyleManager *style_manager = adw_style_manager_get_default ();
+  gboolean dark = adw_style_manager_get_dark (style_manager);
 
-  return "default";
+  if (adw_style_manager_get_high_contrast (style_manager))
+    return dark ? "default-hc-dark" : "default-hc";
+
+  return dark ? "default-dark" : "default";
 }
 
-static void on_dark_changed (AdwStyleManager *style_manager, GParamSpec *pspec, gpointer data)
+static void on_style_changed (AdwStyleManager *style_manager, GParamSpec *pspec, gpointer data)
 {
   Theme *theme;
 
@@ -952,9 +956,11 @@ static void game_init (void)
   g_signal_connect (app->clock, "limit-reached",
                     G_CALLBACK (on_time_limit_reached), NULL);
 
-  /* follow the light or dark style */
+  /* follow the light or dark style, and the high contrast setting */
   g_signal_connect (adw_style_manager_get_default (), "notify::dark",
-                    G_CALLBACK (on_dark_changed), NULL);
+                    G_CALLBACK (on_style_changed), NULL);
+  g_signal_connect (adw_style_manager_get_default (), "notify::high-contrast",
+                    G_CALLBACK (on_style_changed), NULL);
 
   /* update user visible information */
   app->state = GAME_STATE_NOT_RUNNING;

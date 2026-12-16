@@ -21,7 +21,7 @@ separately from the upstream repository.
 
 - Sharp SVG tiles on a board that grows with the window, and fullscreen
   mode (F11)
-- A dark theme that follows the system style
+- Dark and high contrast themes that follow the system style
 - A game in progress is saved and can be continued later
 - Every level adds one point for each second left of its five minutes;
   a notification tells the time and the points when a level is finished
@@ -64,8 +64,9 @@ subproject):
 
 ## Theme
 
-The tiles in `data/themes/default` and `data/themes/default-dark` are
-generated. To change them, edit `tools/generate-theme.py` and run it:
+The tiles in `data/themes` are generated: the default theme, and its dark
+and high contrast variants (`default-dark`, `default-hc` and
+`default-hc-dark`), which have their own floor. To change them, edit `tools/generate-theme.py` and run it:
 
     tools/generate-theme.py
 
