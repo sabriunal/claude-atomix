@@ -17,10 +17,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <dirent.h>
-#include <fcntl.h>
 
 #include "level-manager.h"
 #include "level-private.h"
@@ -196,35 +192,31 @@ gboolean level_manager_is_last_level (LevelManager *lm, Level *level)
   return !g_ascii_strcasecmp ((gchar *) last->data, level_get_name (level));
 }
 
+/* adds the levels found in the directory, which need not exist */
 static void search_level_in_dir (LevelManager *lm, gchar *dir_path)
 {
-  struct dirent *dent = NULL;
-  DIR *dir;
+  g_autoptr (GDir) dir = NULL;
+  const gchar *name;
 
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
 
-  dir = opendir (dir_path);
-  if (dir)
+  dir = g_dir_open (dir_path, 0, NULL);
+  if (dir == NULL)
+    return;
+
+  /* the level sequence is kept in the same directory */
+  while ((name = g_dir_read_name (dir)) != NULL)
     {
-      gchar *filename;
+      g_autofree gchar *filename = NULL;
+      g_autofree gchar *levelname = NULL;
 
-      while ((dent = readdir (dir)) != NULL)
-	{
-	  if (g_ascii_strcasecmp (".", dent->d_name) &&
-	      g_ascii_strcasecmp ("..", dent->d_name) &&
-	      g_ascii_strcasecmp ("sequence", dent->d_name))
-	    {
-	      gchar *levelname;
+      if (g_ascii_strcasecmp ("sequence", name) == 0)
+        continue;
 
-	      filename = g_build_filename (dir_path, dent->d_name, NULL);
-	      levelname = lookup_level_name (filename);
-	      if (levelname != NULL)
-	        add_level (lm, levelname, filename);
-	      g_free (filename);
-	      g_free (levelname);
-	    }
-	}
-      closedir (dir);
+      filename = g_build_filename (dir_path, name, NULL);
+      levelname = lookup_level_name (filename);
+      if (levelname != NULL)
+        add_level (lm, levelname, filename);
     }
 }
 
@@ -402,7 +394,6 @@ static Level *load_level (gchar *filename)
   level_file = g_file_new_for_path (filename);
   if (g_file_load_contents (level_file, NULL, &level_contents, &level_length, NULL, NULL)) {
     level = level_new ();
-    level->file_name = g_path_get_basename (filename);
     parse_context = g_markup_parse_context_new (&level_parser,
                                                 G_MARKUP_TREAT_CDATA_AS_TEXT,
                                                 level,

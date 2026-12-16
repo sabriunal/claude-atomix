@@ -17,11 +17,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
-#include <sys/types.h>
-#include <sys/stat.h>
 #include <stdlib.h>
-#include <fcntl.h>
-#include <dirent.h>
 
 #include "level.h"
 #include "xml-util.h"
@@ -66,8 +62,6 @@ static void level_finalize (GObject *object)
     g_object_unref (level->environment);
   if (level->scenario)
     g_object_unref (level->scenario);
-  if (level->file_name)
-    g_free (level->file_name);
 
   G_OBJECT_CLASS (level_parent_class)->finalize (object);
 }

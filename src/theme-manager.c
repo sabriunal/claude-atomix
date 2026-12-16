@@ -188,39 +188,30 @@ void theme_manager_init_themes (ThemeManager *tm)
   tm->initialized = TRUE;
 }
 
+/* adds the themes found in the directory: each one is a directory of
+ * its own, with a file named "theme" in it */
 static void search_themes_in_dir (ThemeManager *tm, const gchar *dir_path)
 {
-  struct dirent *dent = NULL;
-  DIR *dir;
+  g_autoptr (GDir) dir = NULL;
+  const gchar *name;
 
-  dir = opendir (dir_path);
-  if (dir)
+  dir = g_dir_open (dir_path, 0, NULL);
+  if (dir == NULL)
+    return;
+
+  while ((name = g_dir_read_name (dir)) != NULL)
     {
-      char *filename;
-      char *themename;
-      char *subdirpath;
+      g_autofree gchar *subdirpath = g_build_filename (dir_path, name, NULL);
+      g_autofree gchar *filename = NULL;
+      g_autofree gchar *themename = NULL;
 
-      while ((dent = readdir (dir)) != NULL)
-	{
-	  if ((g_ascii_strcasecmp (".", dent->d_name) != 0) &&
-	      (g_ascii_strcasecmp ("..", dent->d_name) != 0))
-	    {
-	      /* is current file a directory? */
-	      subdirpath = g_build_filename (dir_path, dent->d_name, NULL);
-	      if (g_file_test (subdirpath, G_FILE_TEST_IS_DIR))
-		{
-		  /* try to load file */
-		  filename = g_build_filename (subdirpath, "theme", NULL);
-		  themename = lookup_theme_name (filename);
-		  add_theme (tm, themename, subdirpath);
-		  g_free (filename);
-		  g_free (themename);
-		}
-	      g_free (subdirpath);
-	    }
-	}
-      g_free (dent);
-      closedir (dir);
+      if (!g_file_test (subdirpath, G_FILE_TEST_IS_DIR))
+        continue;
+
+      filename = g_build_filename (subdirpath, "theme", NULL);
+      themename = lookup_theme_name (filename);
+      if (themename != NULL)
+        add_theme (tm, themename, subdirpath);
     }
 }
 

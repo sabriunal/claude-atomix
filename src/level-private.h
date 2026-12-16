@@ -31,10 +31,6 @@ struct _Level
   PlayField *environment;
   PlayField *scenario;		/* starting situation */
   PlayField *goal;		/* determines the end of the level */
-
-  /* the following fields are only used by atomixed */
-  gchar *file_name;		/* file name of the level */
-  gboolean modified;		/* whether the level is modified */
 };
 
 Level *level_new (void);
