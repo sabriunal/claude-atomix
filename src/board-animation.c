@@ -25,7 +25,6 @@
 #include <math.h>
 
 #include "board-private.h"
-#include "canvas_helper.h"
 
 /* how long an atom takes to slide: a fixed part plus a part for each
  * tile it passes, so that even a short move gets enough frames to look
@@ -94,7 +93,7 @@ void board_start_item_anim (AtomixBoard *board, GtkWidget *item,
   anim->dest_col = dest_col;
   anim->start_x = start_x;
   anim->start_y = start_y;
-  convert_to_canvas (board->theme, board->env, dest_row, dest_col,
+  board_tile_to_canvas (board, dest_row, dest_col,
                      &anim->end_x, &anim->end_y);
 
   distance = MAX (ABS (anim->end_x - start_x), ABS (anim->end_y - start_y));

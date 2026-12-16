@@ -28,7 +28,7 @@ library_sources = [
     'theme-manager.c','theme-manager.h',
     'level.c','level.h','level-private.h',
     'level-manager.c','level-manager.h',
-    'canvas_helper.c','canvas_helper.h',
+    'tile-picture.c', 'tile-picture.h',
     'playfield.c','playfield.h',
 ]
 

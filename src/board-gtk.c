@@ -22,12 +22,44 @@
 #include <glib/gi18n.h>
 
 #include "board-private.h"
-#include "canvas_helper.h"
 #include "scaled-paintable.h"
+#include "tile-picture.h"
 
 G_DEFINE_FINAL_TYPE (AtomixBoard, atomix_board, G_TYPE_OBJECT)
 
 guint board_signals[N_SIGNALS];
+
+/* the first row and column of the floor that the level takes */
+static void get_level_offset (AtomixBoard *board, gint *row_offset, gint *col_offset)
+{
+  *row_offset = BOARD_FLOOR_ROWS / 2 - (gint) playfield_get_n_rows (board->env) / 2;
+  *col_offset = BOARD_FLOOR_COLS / 2 - (gint) playfield_get_n_cols (board->env) / 2;
+}
+
+/* the position on the canvas of a tile of the level */
+void board_tile_to_canvas (AtomixBoard *board, guint row, guint col, gint *x, gint *y)
+{
+  gint row_offset, col_offset, tile_width, tile_height;
+
+  get_level_offset (board, &row_offset, &col_offset);
+  theme_get_tile_size (board->theme, &tile_width, &tile_height);
+
+  *x = ((gint) col + col_offset) * tile_width;
+  *y = ((gint) row + row_offset) * tile_height;
+}
+
+/* the tile of the level at a position on the canvas; outside the level,
+ * the row or the column is too large, as they are unsigned */
+void board_canvas_to_tile (AtomixBoard *board, gint x, gint y, guint *row, guint *col)
+{
+  gint row_offset, col_offset, tile_width, tile_height;
+
+  get_level_offset (board, &row_offset, &col_offset);
+  theme_get_tile_size (board->theme, &tile_width, &tile_height);
+
+  *row = (guint) (y / tile_height - row_offset);
+  *col = (guint) (x / tile_width - col_offset);
+}
 
 /* The position of a tile on the canvas. It is kept with the widget, as
  * GtkFixed knows it only once the widget has been laid out. */
@@ -69,7 +101,7 @@ GtkWidget *board_get_item_at (AtomixBoard *board, guint row, guint col)
       guint item_row, item_col;
 
       board_get_item_position (board, list_item->data, &x, &y);
-      convert_to_playfield (board->theme, board->env, x, y, &item_row, &item_col);
+      board_canvas_to_tile (board, x, y, &item_row, &item_col);
 
       if (item_col == col && item_row == row)
         return GTK_WIDGET (list_item->data);
@@ -85,7 +117,7 @@ void board_get_item_row_col (AtomixBoard *board, GtkWidget *item, guint *row, gu
   g_return_if_fail (GTK_IS_WIDGET (item));
 
   board_get_item_position (board, item, &x, &y);
-  convert_to_playfield (board->theme, board->env, x, y, row, col);
+  board_canvas_to_tile (board, x, y, row, col);
 }
 
 void board_move_item (AtomixBoard *board, GtkWidget *item, ItemDirection direc)
@@ -95,7 +127,7 @@ void board_move_item (AtomixBoard *board, GtkWidget *item, ItemDirection direc)
   Tile *tile;
 
   board_get_item_position (board, item, &x1, &y1);
-  convert_to_playfield (board->theme, board->env, x1, y1, &src_row, &src_col);
+  board_canvas_to_tile (board, x1, y1, &src_row, &src_col);
 
   /* find destination row/col */
   tmp_row = dest_row = src_row;
@@ -202,9 +234,9 @@ static void create_background_floor (AtomixBoard *board)
   /* all the floor tiles share one texture */
   texture = theme_get_tile_texture (board->theme, tile);
 
-  for (row = 0; row < BGR_FLOOR_ROWS; row++)
-    for (col = 0; col < BGR_FLOOR_COLS; col++) {
-      item = create_picture_from_texture (texture, tile_width);
+  for (row = 0; row < BOARD_FLOOR_ROWS; row++)
+    for (col = 0; col < BOARD_FLOOR_COLS; col++) {
+      item = tile_picture_new (texture, tile_width);
       gtk_widget_set_can_target (item, FALSE);
       g_object_set_data_full (G_OBJECT (item), "tile", g_object_ref (tile), g_object_unref);
       gtk_fixed_put (board->canvas, item, col * tile_width, row * tile_height);
@@ -257,7 +289,7 @@ static GtkWidget *create_tile (AtomixBoard *board, double x, double y, Tile *til
 {
   GtkWidget *item;
 
-  item = create_picture_from_theme_texture (theme_get_tile_texture (board->theme, tile));
+  item = tile_picture_new_for_theme_texture (theme_get_tile_texture (board->theme, tile));
 
   if (tile_get_tile_type (tile) == TILE_TYPE_ATOM) {
     GtkGesture *click = gtk_gesture_click_new ();
@@ -286,7 +318,7 @@ static void render_tile (AtomixBoard *board, Tile *tile, gint row, gint col)
     case TILE_TYPE_ATOM:
     case TILE_TYPE_WALL:
     case TILE_TYPE_SHADOW:
-      convert_to_canvas (board->theme, board->env, row, col, &x, &y);
+      board_tile_to_canvas (board, row, col, &x, &y);
       create_tile (board, x, y, tile);
       break;
 
@@ -452,7 +484,7 @@ static void replay_move (AtomixBoard *board, GtkWidget *item,
     board_selector_move_to (board, to_row, to_col);
   }
 
-  convert_to_canvas (board->theme, board->env, from_row, from_col, &x, &y);
+  board_tile_to_canvas (board, from_row, from_col, &x, &y);
 
   board->selector.sel_item = item;
   board_start_item_anim (board, item, x, y, to_row, to_col);
@@ -572,7 +604,7 @@ gboolean atomix_board_restore_moves (AtomixBoard *board, GVariant *moves)
         }
 
       playfield_swap_tiles (board->sce, src_row, src_col, dest_row, dest_col);
-      convert_to_canvas (board->theme, board->env, dest_row, dest_col, &x, &y);
+      board_tile_to_canvas (board, dest_row, dest_col, &x, &y);
       board_place_item (board, item, x, y);
       undo_history_push (board->history, item, src_row, src_col, dest_row, dest_col);
     }

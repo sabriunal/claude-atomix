@@ -18,7 +18,7 @@
  */
 
 #include "goal-view.h"
-#include "canvas_helper.h"
+#include "tile-picture.h"
 
 #include <math.h>
 
@@ -67,7 +67,7 @@ static void create_small_item (GoalView *view, gdouble x, gdouble y, Tile *tile)
 
   theme_get_tile_size (view->theme, &tile_width, &tile_height);
   texture = theme_get_tile_texture (view->theme, tile);
-  item = create_picture_from_texture (texture, (gint) round (tile_width * SCALE_FACTOR));
+  item = tile_picture_new (texture, (gint) round (tile_width * SCALE_FACTOR));
   g_object_unref (texture);
 
   view->items = g_slist_prepend (view->items, item);

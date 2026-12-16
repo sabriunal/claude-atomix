@@ -92,7 +92,8 @@ of those of Atomix with the same name.
 | `src/atomix-application.c` | `AtomixApplication`: levels, themes, settings, scores and application actions |
 | `src/atomix-window.c` | `AtomixWindow`: the window built from `data/ui/window.ui`, its actions, the level list and the statistics |
 | `src/game.c` | `AtomixGame`: the game state, scoring and the saved game |
-| `src/board-gtk.c` | `AtomixBoard`: the board, moving atoms, animation and the celebration |
+| `src/board-gtk.c`, `src/board-animation.c`, `src/board-selector.c` | `AtomixBoard`: drawing the level and its moves; sliding atoms and the celebration; the selector and the controls |
+| `src/tile-picture.c` | Widgets that show theme images |
 | `src/undo.c`, `src/goal-view.c`, `src/clock.c` | Move history, the molecule preview and the level clock |
 | `src/level*.c`, `src/theme*.c`, `src/playfield.c`, `src/tile.c` | Loading levels and themes, and the board model |
 

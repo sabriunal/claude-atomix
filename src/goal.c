@@ -20,7 +20,6 @@
 #include <glib/gi18n.h>
 #include "theme.h"
 #include "goal.h"
-#include "canvas_helper.h"
 
 static void goal_finalize (GObject * object);
 
@@ -33,7 +32,6 @@ struct _Goal
 };
 
 void goal_print_offset (gpointer ptr, gpointer data);
-GtkImage *create_small_item (gdouble x, gdouble y, Tile *tile);
 static gboolean compare_playfield_with_goal (Goal *goal, PlayField *pf,
 					     guint start_row,
 					     guint start_col);

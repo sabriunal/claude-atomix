@@ -23,7 +23,7 @@
 #include "config.h"
 
 #include "board-private.h"
-#include "canvas_helper.h"
+#include "tile-picture.h"
 
 static void on_arrow_pressed (GtkGestureClick *gesture,
                               gint             n_press,
@@ -49,7 +49,7 @@ static void on_arrow_pressed (GtkGestureClick *gesture,
 static GtkWidget *create_arrow (AtomixBoard *board, GdkTexture *texture, ItemDirection direction)
 {
   GtkGesture *click;
-  GtkWidget *arrow = create_picture_from_theme_texture (texture);
+  GtkWidget *arrow = tile_picture_new_for_theme_texture (texture);
 
   g_object_set_data (G_OBJECT (arrow), "direction", GINT_TO_POINTER (direction));
 
@@ -80,7 +80,7 @@ void board_selector_create (AtomixBoard *board)
   data->selected = FALSE;
   data->mouse_steering = FALSE;
 
-  data->selector = create_picture_from_theme_texture (texture);
+  data->selector = tile_picture_new_for_theme_texture (texture);
   gtk_widget_set_can_target (data->selector, FALSE);
   gtk_widget_set_visible (data->selector, FALSE);
   gtk_fixed_put (board->canvas, data->selector, 0, 0);
@@ -335,7 +335,7 @@ void board_selector_move_to (AtomixBoard *board, guint row, guint col)
 
   theme_get_tile_size (board->theme, &tile_width, &tile_height);
 
-  convert_to_canvas (board->theme, board->env, row, col, &x, &y);
+  board_tile_to_canvas (board, row, col, &x, &y);
 
   /* put on top of the atoms */
   g_object_ref (data->selector);

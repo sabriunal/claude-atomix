@@ -16,25 +16,18 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
-#ifndef _ATOMIX_CANVAS_HELPER_H_
-#define _ATOMIX_CANVAS_HELPER_H_
+
+#ifndef _ATOMIX_TILE_PICTURE_H_
+#define _ATOMIX_TILE_PICTURE_H_
 
 #include <gtk/gtk.h>
-#include "theme.h"
-#include "playfield.h"
 
-#define BGR_FLOOR_ROWS 15
-#define BGR_FLOOR_COLS 15
+G_BEGIN_DECLS
 
+GtkWidget *tile_picture_new (GdkTexture * texture, gint size);
 
-void convert_to_playfield (Theme * theme, PlayField * playfield, gint x, gint y,
-			   guint * row, guint * col);
+GtkWidget *tile_picture_new_for_theme_texture (GdkTexture * texture);
 
-void convert_to_canvas (Theme * theme, PlayField * playfield, guint row, guint col,
-			gint * x, gint * y);
+G_END_DECLS
 
-GtkWidget *create_picture_from_texture (GdkTexture *texture, gint size);
-
-GtkWidget *create_picture_from_theme_texture (GdkTexture *texture);
-
-#endif /* _ATOMIX_CANVAS_HELPER_H_ */
+#endif /* _ATOMIX_TILE_PICTURE_H_ */

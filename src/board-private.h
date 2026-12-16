@@ -29,6 +29,10 @@
 
 G_BEGIN_DECLS
 
+/* the size of the floor, in tiles; a level is shown in its middle */
+#define BOARD_FLOOR_ROWS 15
+#define BOARD_FLOOR_COLS 15
+
 typedef struct
 {
   guint tick_id;		/* non-zero while an atom is moving */
@@ -99,6 +103,8 @@ enum
 extern guint board_signals[N_SIGNALS];
 
 /* board-gtk.c */
+void board_tile_to_canvas (AtomixBoard *board, guint row, guint col, gint *x, gint *y);
+void board_canvas_to_tile (AtomixBoard *board, gint x, gint y, guint *row, guint *col);
 void board_get_item_position (AtomixBoard *board, GtkWidget *item, gint *x, gint *y);
 void board_place_item (AtomixBoard *board, GtkWidget *item, gint x, gint y);
 GtkWidget *board_get_item_at (AtomixBoard *board, guint row, guint col);
