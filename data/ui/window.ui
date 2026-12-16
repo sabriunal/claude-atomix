@@ -59,6 +59,16 @@
               </object>
             </child>
             <child type="start">
+              <object class="GtkButton" id="continue_button">
+                <property name="label" translatable="yes">Continue</property>
+                <property name="action-name">win.GameResume</property>
+                <property name="visible">False</property>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+            <child type="start">
               <object class="GtkButton">
                 <property name="icon-name">edit-undo-symbolic</property>
                 <property name="tooltip-text" translatable="yes">Undo Move</property>

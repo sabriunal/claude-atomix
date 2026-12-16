@@ -11,6 +11,11 @@ install_subdir('themes',
   install_dir: pkgdatadir,
 )
 
+# Settings
+install_data(app_id + '.gschema.xml',
+  install_dir: datadir / 'glib-2.0' / 'schemas',
+)
+
 # Resources
 resources = gnome.compile_resources('atomix-resources',
   app_id + '.gresource.xml',

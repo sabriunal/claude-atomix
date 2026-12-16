@@ -50,6 +50,7 @@ typedef struct
   GtkWidget *clock;
   GtkWidget *game_button;
   GtkWidget *pause_button;
+  GtkWidget *continue_button;
   GtkWidget *paused_label;
   AdwToastOverlay *toast_overlay;
 
@@ -67,7 +68,7 @@ typedef struct
 
   GamesScoresContext *high_scores;
   GamesScoresCategory *current_category;
-  gboolean quitting;
+  GSettings *settings;
 } AtomixApp;
 
 #endif /* _ATOMIX_APPLICATION_H_ */

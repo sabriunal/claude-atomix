@@ -51,6 +51,10 @@ static void set_game_not_running_state (void);
 static gboolean set_next_level (void);
 static void setup_level (void);
 static void start_level (guint index);
+static gboolean load_level_at (guint index);
+static void save_progress (void);
+static void clear_progress (void);
+static gint get_saved_level (void);
 static void level_cleanup_view (void);
 static void atomix_exit (void);
 static void game_init (void);
@@ -67,6 +71,31 @@ static void show_level_finished (const gchar *level_name, guint points);
 static void verb_GameNew_cb (GSimpleAction *action, GVariant *variant, gpointer data)
 {
   controller_handle_action (GAME_ACTION_NEW);
+}
+
+/* continues the saved game at the level where it was left */
+static void verb_GameResume_cb (GSimpleAction *action, GVariant *variant, gpointer data)
+{
+  gint index = get_saved_level ();
+
+  if (app->state != GAME_STATE_NOT_RUNNING || index < 0)
+    return;
+
+  if (!load_level_at (index))
+    {
+      clear_progress ();
+      update_menu_item_state ();
+      return;
+    }
+
+  app->score = g_settings_get_uint (app->settings, "saved-score");
+  app->practice = FALSE;
+  setup_level ();
+  app->state = GAME_STATE_RUNNING_UNMOVED;
+
+  update_menu_item_state ();
+  update_statistics ();
+  gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
 }
 
 static void verb_GameEnd_cb (GSimpleAction *action, GVariant *variant, gpointer data)
@@ -247,18 +276,9 @@ static void verb_HelpAbout_cb (GSimpleAction *action, GVariant *variant, gpointe
 
 static gboolean on_close_request (GtkWindow *window, gpointer user_data)
 {
-  if (app->quitting)
-    return TRUE;
-
-  if (app->state != GAME_STATE_NOT_RUNNING && app->score > 0)
-    {
-      /* save the score first; the window is closed once it is stored */
-      app->quitting = TRUE;
-      level_cleanup_view ();
-      set_game_not_running_state ();
-      update_menu_item_state ();
-      return TRUE;
-    }
+  /* a scored game is not ended: it can be continued next time */
+  if (app->state != GAME_STATE_NOT_RUNNING && !app->practice)
+    save_progress ();
 
   atomix_exit ();
   return FALSE;
@@ -277,6 +297,8 @@ static void controller_handle_action (GameAction action)
     case GAME_STATE_NOT_RUNNING:
       if (action == GAME_ACTION_NEW && set_next_level ())
 	      {
+	        /* a new game takes the place of the saved one */
+	        clear_progress ();
 	        app->level_no = 1;
 	        app->score = 0;
 	        setup_level ();
@@ -325,6 +347,7 @@ static void controller_handle_action (GameAction action)
 	              level_cleanup_view ();
 	              set_next_level ();
 	              setup_level ();
+	              save_progress ();
 	              show_level_finished (name, points);
 	              g_free (name);
 	            }
@@ -386,12 +409,46 @@ add_score_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
     g_warning ("Failed to add score: %s", error->message);
     g_error_free (error);
   }
+}
 
-  if (app->quitting)
-    {
-      atomix_exit ();
-      gtk_window_destroy (GTK_WINDOW (app->mainwin));
-    }
+/* ===============================================================
+
+             Saved game
+
+-------------------------------------------------------------- */
+
+/* the level the saved game continues at, or -1 */
+static gint get_saved_level (void)
+{
+  gint index = g_settings_get_int (app->settings, "saved-level");
+
+  if (index >= (gint) level_manager_get_n_levels (app->lm))
+    return -1;
+
+  return index;
+}
+
+/* saves the scored game being played, to be continued at the start of
+ * its current level with the score it had then */
+static void save_progress (void)
+{
+  gint index;
+
+  if (app->level == NULL || app->practice)
+    return;
+
+  index = level_manager_get_level_index (app->lm, app->level);
+  if (index < 0)
+    return;
+
+  g_settings_set_int (app->settings, "saved-level", index);
+  g_settings_set_uint (app->settings, "saved-score", app->score);
+}
+
+static void clear_progress (void)
+{
+  g_settings_set_int (app->settings, "saved-level", -1);
+  g_settings_set_uint (app->settings, "saved-score", 0);
 }
 
 
@@ -404,6 +461,10 @@ static void set_game_not_running_state (void)
 
   if (app->goal)
     g_object_unref (app->goal);
+
+  /* a scored game has ended: it can no longer be continued */
+  if (!app->practice)
+    clear_progress ();
 
   if (app->score > 0 && !app->practice && app->high_scores != NULL) {
     games_scores_context_add_score (app->high_scores,
@@ -490,14 +551,7 @@ static void setup_level (void)
  * End Game, and its score is kept. */
 static void start_level (guint index)
 {
-  Level *level;
-  PlayField *goal_pf;
-
   if (app->state == GAME_STATE_PAUSED)
-    return;
-
-  level = level_manager_get_level (app->lm, index);
-  if (level == NULL)
     return;
 
   if (app->state != GAME_STATE_NOT_RUNNING)
@@ -507,8 +561,35 @@ static void start_level (guint index)
         set_game_not_running_state ();
     }
 
+  if (!load_level_at (index))
+    {
+      set_game_not_running_state ();
+      update_menu_item_state ();
+      update_statistics ();
+      return;
+    }
+
   app->score = 0;
   app->practice = TRUE;
+
+  setup_level ();
+  app->state = GAME_STATE_RUNNING_UNMOVED;
+
+  update_menu_item_state ();
+  update_statistics ();
+  gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
+}
+
+/* makes the level at the given position of the level sequence the
+ * current one */
+static gboolean load_level_at (guint index)
+{
+  Level *level;
+  PlayField *goal_pf;
+
+  level = level_manager_get_level (app->lm, index);
+  if (level == NULL)
+    return FALSE;
 
   g_clear_object (&app->level);
   g_clear_object (&app->goal);
@@ -519,12 +600,7 @@ static void start_level (guint index)
   app->goal = goal_new (goal_pf);
   g_object_unref (goal_pf);
 
-  setup_level ();
-  app->state = GAME_STATE_RUNNING_UNMOVED;
-
-  update_menu_item_state ();
-  update_statistics ();
-  gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
+  return TRUE;
 }
 
 static void level_cleanup_view (void)
@@ -547,6 +623,9 @@ static void atomix_exit (void)
   g_clear_object (&app->lm);
   g_clear_object (&app->theme);
   g_clear_object (&app->tm);
+
+  /* make sure the saved game is written before the application exits */
+  g_settings_sync ();
 }
 
 static void game_init (void)
@@ -715,6 +794,7 @@ static const GActionEntry app_entries[] =
 static const GActionEntry win_entries[] =
   {
     { "GameNew", verb_GameNew_cb, NULL, NULL, NULL},
+    { "GameResume", verb_GameResume_cb, NULL, NULL, NULL},
     { "GameEnd", verb_GameEnd_cb, NULL, NULL, NULL},
     { "LevelSelect", verb_LevelSelect_cb, NULL, NULL, NULL},
     { "LevelReset", verb_GameReset_cb, NULL, NULL, NULL},
@@ -785,6 +865,29 @@ void update_menu_item_state (void)
       g_simple_action_set_enabled (G_SIMPLE_ACTION (action), cmd_list[i].enabled);
     }
 
+  /* a saved game can be continued while no game is played */
+  {
+    gboolean can_resume = app->state == GAME_STATE_NOT_RUNNING && get_saved_level () >= 0;
+    gchar *tooltip;
+
+    action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), "GameResume");
+    g_simple_action_set_enabled (G_SIMPLE_ACTION (action), can_resume);
+
+    if (app->continue_button != NULL)
+      {
+        gtk_widget_set_visible (app->continue_button, can_resume);
+        if (can_resume)
+          {
+            /* Translators: tooltip of the Continue button: %d is the level
+             * number the saved game continues at */
+            tooltip = g_strdup_printf (_("Continue the saved game at level %d"),
+                                       get_saved_level () + 1);
+            gtk_widget_set_tooltip_text (app->continue_button, tooltip);
+            g_free (tooltip);
+          }
+      }
+  }
+
   /* the header bar button starts a game, or ends the one being played */
   if (app->game_button != NULL)
     {
@@ -842,6 +945,8 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->fi_goal = GTK_WIDGET (gtk_builder_get_object (builder, "preview_fixed"));
   app->game_button = GTK_WIDGET (gtk_builder_get_object (builder, "game_button"));
   app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
+  app->continue_button = GTK_WIDGET (gtk_builder_get_object (builder, "continue_button"));
+  app->settings = g_settings_new (APP_ID);
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
   app->toast_overlay = ADW_TOAST_OVERLAY (gtk_builder_get_object (builder, "toast_overlay"));
 
