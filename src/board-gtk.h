@@ -17,38 +17,50 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
+
 #ifndef _ATOMIX_BOARD_GTK_H_
 #define _ATOMIX_BOARD_GTK_H_
 
 #include <gtk/gtk.h>
-#include <glib/gi18n.h>
-#include <math.h>
 #include "theme.h"
 #include "playfield.h"
 #include "goal.h"
-#include "undo.h"
-#include "canvas_helper.h"
 
-void board_gtk_init (Theme * theme, gpointer canvas);
+G_BEGIN_DECLS
 
-void board_gtk_set_theme (Theme * theme);
+/* The board shows a level and lets the player move its atoms. */
+#define ATOMIX_TYPE_BOARD (atomix_board_get_type ())
+G_DECLARE_FINAL_TYPE (AtomixBoard, atomix_board, ATOMIX, BOARD, GObject)
 
-void board_gtk_init_level (PlayField * env, PlayField * sce, Goal * goal);
+AtomixBoard *atomix_board_new (Theme * theme, GtkFixed * canvas);
 
-void board_gtk_destroy (void);
+void atomix_board_set_theme (AtomixBoard * board, Theme * theme);
 
-void board_gtk_clear (void);
+void atomix_board_set_playable (AtomixBoard * board, gboolean playable);
 
-void board_gtk_print (void);
+void atomix_board_init_level (AtomixBoard * board, PlayField * env,
+                              PlayField * sce, Goal * goal);
 
-void board_gtk_hide (void);
+void atomix_board_clear (AtomixBoard * board);
 
-void board_gtk_show (void);
+void atomix_board_print (AtomixBoard * board);
 
-gboolean board_gtk_undo_move (void);
+void atomix_board_hide (AtomixBoard * board);
 
-gboolean board_gtk_redo_move (void);
+void atomix_board_show (AtomixBoard * board);
 
-void board_gtk_show_logo (gboolean visible);
+gboolean atomix_board_can_undo (AtomixBoard * board);
+
+gboolean atomix_board_can_redo (AtomixBoard * board);
+
+gboolean atomix_board_undo_move (AtomixBoard * board);
+
+gboolean atomix_board_redo_move (AtomixBoard * board);
+
+void atomix_board_show_logo (AtomixBoard * board, gboolean visible);
+
+gboolean atomix_board_handle_key (AtomixBoard * board, guint keyval);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_BOARD_GTK_H_ */

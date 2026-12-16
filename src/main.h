@@ -23,7 +23,6 @@
 #include <glib/gi18n.h>
 #include "atomix-application.h"
 
-void game_level_finished (void);
 void update_menu_item_state (void);
 
 #endif /* _ATOMIX_MAIN_H_ */

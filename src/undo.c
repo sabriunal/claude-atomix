@@ -16,94 +16,106 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
-#include "main.h"
 #include "undo.h"
 
-extern AtomixApp *app;
-static GSList *undo_stack = NULL;
-/* the moves undone, the last one first; a new move forgets them */
-static GSList *redo_stack = NULL;
-
-gboolean undo_exists (void)
+struct _UndoHistory
 {
-  return ((undo_stack == NULL) ? FALSE : TRUE);
+  GSList *done;			/* the moves made, the last one first */
+  GSList *undone;		/* the moves undone, the last one first */
+};
+
+UndoHistory *undo_history_new (void)
+{
+  return g_new0 (UndoHistory, 1);
 }
 
-gboolean redo_exists (void)
+void undo_history_free (UndoHistory *history)
 {
-  return redo_stack != NULL;
+  if (history == NULL)
+    return;
+
+  undo_history_clear (history);
+  g_free (history);
 }
 
-static void clear_stack (GSList **stack)
+void undo_history_clear (UndoHistory *history)
 {
-  g_slist_free_full (*stack, g_free);
-  *stack = NULL;
+  g_return_if_fail (history != NULL);
+
+  g_slist_free_full (history->done, g_free);
+  history->done = NULL;
+  g_slist_free_full (history->undone, g_free);
+  history->undone = NULL;
 }
 
-void undo_clear (void)
+gboolean undo_history_can_undo (UndoHistory *history)
 {
-  clear_stack (&undo_stack);
-  clear_stack (&redo_stack);
+  g_return_val_if_fail (history != NULL, FALSE);
+
+  return history->done != NULL;
 }
 
-static void push_move (UndoMove *move)
+gboolean undo_history_can_redo (UndoHistory *history)
 {
-  undo_stack = g_slist_prepend (undo_stack, move);
+  g_return_val_if_fail (history != NULL, FALSE);
+
+  return history->undone != NULL;
 }
 
-void undo_push_move (gpointer item, gint src_row, gint src_col,
-		     gint dest_row, gint dest_col)
+/* records a move made; the undone moves can no longer be made again */
+void undo_history_push (UndoHistory *history, gpointer item,
+                        gint src_row, gint src_col,
+                        gint dest_row, gint dest_col)
 {
-  UndoMove *move = g_new0 (UndoMove, 1);
+  UndoMove *move;
 
-  /* a new move makes the undone ones impossible to repeat */
-  clear_stack (&redo_stack);
+  g_return_if_fail (history != NULL);
 
+  move = g_new0 (UndoMove, 1);
   move->item = item;
   move->src_row = src_row;
   move->src_col = src_col;
   move->dest_row = dest_row;
   move->dest_col = dest_col;
 
-  push_move (move);
+  g_slist_free_full (history->undone, g_free);
+  history->undone = NULL;
+
+  history->done = g_slist_prepend (history->done, move);
 }
 
-UndoMove *undo_pop_move (void)
+/* Moves the last move made to the undone ones, and returns a copy of it,
+ * which the caller frees; NULL if no move was made. */
+UndoMove *undo_history_undo (UndoHistory *history)
 {
   UndoMove *move;
 
-  if (undo_stack == NULL)
+  g_return_val_if_fail (history != NULL, NULL);
+
+  if (history->done == NULL)
     return NULL;
 
-  move = (UndoMove *) undo_stack->data;
-  undo_stack = g_slist_delete_link (undo_stack, undo_stack);
+  move = history->done->data;
+  history->done = g_slist_delete_link (history->done, history->done);
+  history->undone = g_slist_prepend (history->undone, move);
 
-  /* keep a copy, so that the move can be made again */
-  redo_stack = g_slist_prepend (redo_stack, g_memdup2 (move, sizeof (UndoMove)));
-
-  if (undo_stack == NULL)
-    app->state = GAME_STATE_RUNNING_UNMOVED;
-  update_menu_item_state ();
-
-  return move;
+  return g_memdup2 (move, sizeof (UndoMove));
 }
 
-/* Takes the last undone move, which is to be made again; it counts as
- * done from now on. The caller frees it. */
-UndoMove *redo_pop_move (void)
+/* Moves the last undone move back to the moves made, and returns a copy
+ * of it, which the caller frees; NULL if no move was undone. */
+UndoMove *undo_history_redo (UndoHistory *history)
 {
   UndoMove *move;
 
-  if (redo_stack == NULL)
+  g_return_val_if_fail (history != NULL, NULL);
+
+  if (history->undone == NULL)
     return NULL;
 
-  move = (UndoMove *) redo_stack->data;
-  redo_stack = g_slist_delete_link (redo_stack, redo_stack);
+  move = history->undone->data;
+  history->undone = g_slist_delete_link (history->undone, history->undone);
+  history->done = g_slist_prepend (history->done, move);
 
-  push_move (g_memdup2 (move, sizeof (UndoMove)));
-
-  app->state = GAME_STATE_RUNNING;
-  update_menu_item_state ();
-
-  return move;
+  return g_memdup2 (move, sizeof (UndoMove));
 }

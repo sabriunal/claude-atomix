@@ -20,6 +20,10 @@
 #ifndef _ATOMIX_UNDO_H_
 #define _ATOMIX_UNDO_H_
 
+#include <glib.h>
+
+G_BEGIN_DECLS
+
 typedef struct
 {
   gpointer item;
@@ -29,18 +33,30 @@ typedef struct
   gint dest_col;
 } UndoMove;
 
-gboolean undo_exists (void);
+/* the moves made on a level, which can be undone, and the moves undone,
+ * which can be made again */
+typedef struct _UndoHistory UndoHistory;
 
-void undo_push_move (gpointer item,
-		     gint src_row, gint src_col,
-		     gint dest_row, gint dest_col);
+UndoHistory *undo_history_new (void);
 
-UndoMove *undo_pop_move (void);
+void undo_history_free (UndoHistory *history);
 
-gboolean redo_exists (void);
+void undo_history_clear (UndoHistory *history);
 
-UndoMove *redo_pop_move (void);
+gboolean undo_history_can_undo (UndoHistory *history);
 
-void undo_clear (void);
+gboolean undo_history_can_redo (UndoHistory *history);
+
+void undo_history_push (UndoHistory *history, gpointer item,
+                        gint src_row, gint src_col,
+                        gint dest_row, gint dest_col);
+
+UndoMove *undo_history_undo (UndoHistory *history);
+
+UndoMove *undo_history_redo (UndoHistory *history);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (UndoHistory, undo_history_free)
+
+G_END_DECLS
 
 #endif /* _ATOMIX_UNDO_H_ */

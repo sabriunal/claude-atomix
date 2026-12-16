@@ -26,6 +26,8 @@
 #include "theme-manager.h"
 #include "level-manager.h"
 #include "goal.h"
+#include "board-gtk.h"
+#include "goal-view.h"
 #include "atomix-application.h"
 
 typedef enum
@@ -60,6 +62,8 @@ typedef struct
   LevelManager *lm;
   ThemeManager *tm;
   Theme *theme;
+  AtomixBoard *board;
+  GoalView *goal_view;
 
   GameState state;
   Level *level;

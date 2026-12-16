@@ -25,12 +25,23 @@
 #include "theme.h"
 #include "goal.h"
 
-void goal_view_init (Theme * theme, GtkFixed * fixed);
+G_BEGIN_DECLS
 
-void goal_view_set_theme (Theme * theme);
+/* shows the molecule to build */
+typedef struct _GoalView GoalView;
 
-void goal_view_render (Goal * goal);
+GoalView *goal_view_new (Theme * theme, GtkFixed * fixed);
 
-void goal_view_clear (void);
+void goal_view_free (GoalView * view);
+
+void goal_view_set_theme (GoalView * view, Theme * theme);
+
+void goal_view_render (GoalView * view, Goal * goal);
+
+void goal_view_clear (GoalView * view);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GoalView, goal_view_free)
+
+G_END_DECLS
 
 #endif /* _ATOMIX_GOAL_VIEW_H_ */

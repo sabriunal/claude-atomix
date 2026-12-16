@@ -26,7 +26,6 @@
 #include "level.h"
 #include "goal-view.h"
 #include "clock.h"
-#include "undo.h"
 #include "scale-bin.h"
 #include <libgnome-games-support.h>
 
@@ -58,6 +57,7 @@ static gint get_saved_level (void);
 static void level_cleanup_view (void);
 static void atomix_exit (void);
 static void game_init (void);
+static void game_level_finished (void);
 static void update_statistics (void);
 static void view_congratulations (guint final_score);
 static guint calculate_score (void);
@@ -212,7 +212,7 @@ static void verb_GameRedo_cb (GSimpleAction *action, GVariant *variant, gpointer
 {
   /* undone moves can be made again while the level is played */
   if (app->state == GAME_STATE_RUNNING || app->state == GAME_STATE_RUNNING_UNMOVED)
-    board_gtk_redo_move ();
+    atomix_board_redo_move (app->board);
 }
 
 static void verb_Fullscreen_cb (GSimpleAction *action, GVariant *state, gpointer data)
@@ -387,7 +387,7 @@ static void controller_handle_action (GameAction action)
 
 	      case GAME_ACTION_PAUSE:
 	        clock_stop (CLOCK (app->clock));
-	        board_gtk_hide ();
+	        atomix_board_hide (app->board);
 	        gtk_widget_set_visible (app->paused_label, TRUE);
 	        app->state = GAME_STATE_PAUSED;
 	        break;
@@ -436,7 +436,7 @@ static void controller_handle_action (GameAction action)
 	      case GAME_ACTION_UNDO:
 	        g_assert (app->state != GAME_STATE_RUNNING_UNMOVED);
 
-	        board_gtk_undo_move ();
+	        atomix_board_undo_move (app->board);
 	        break;
 
 	      case GAME_ACTION_NEW:
@@ -451,8 +451,9 @@ static void controller_handle_action (GameAction action)
 	      {
 	        clock_resume (CLOCK(app->clock));
 	        gtk_widget_set_visible (app->paused_label, FALSE);
-	        board_gtk_show ();
-	        app->state = (undo_exists())?GAME_STATE_RUNNING:GAME_STATE_RUNNING_UNMOVED;
+	        atomix_board_show (app->board);
+	        app->state = atomix_board_can_undo (app->board) ? GAME_STATE_RUNNING
+	                                                        : GAME_STATE_RUNNING_UNMOVED;
 	      }
       else if (action == GAME_ACTION_END)
 	      {
@@ -526,7 +527,7 @@ static void clear_progress (void)
 
 static void set_game_not_running_state (void)
 {
-  board_gtk_show_logo (TRUE);
+  atomix_board_show_logo (app->board, TRUE);
 
   if (app->level)
     g_object_unref (app->level);
@@ -609,11 +610,11 @@ static void setup_level (void)
   /* init board */
   env_pf = level_get_environment (app->level);
   sce_pf = level_get_scenario (app->level);
-  board_gtk_show_logo (FALSE);
-  board_gtk_init_level (env_pf, sce_pf, app->goal);
+  atomix_board_show_logo (app->board, FALSE);
+  atomix_board_init_level (app->board, env_pf, sce_pf, app->goal);
 
   /* init goal */
-  goal_view_render (app->goal);
+  goal_view_render (app->goal_view, app->goal);
 
   /* init clock: only a scored game has a time limit */
   clock_set_limit (CLOCK (app->clock), app->practice ? 0 : LEVEL_TIME_LIMIT);
@@ -687,8 +688,8 @@ static gboolean load_level_at (guint index)
 
 static void level_cleanup_view (void)
 {
-  board_gtk_clear ();
-  goal_view_clear ();
+  atomix_board_clear (app->board);
+  goal_view_clear (app->goal_view);
 
   clock_stop (CLOCK(app->clock));
 }
@@ -698,7 +699,8 @@ static void atomix_exit (void)
   g_return_if_fail (app != NULL);
 
   clock_stop (CLOCK (app->clock));
-  board_gtk_destroy ();
+  g_clear_object (&app->board);
+  g_clear_pointer (&app->goal_view, goal_view_free);
 
   g_clear_object (&app->level);
   g_clear_object (&app->goal);
@@ -733,13 +735,24 @@ static void on_dark_changed (AdwStyleManager *style_manager, GParamSpec *pspec, 
   g_clear_object (&app->theme);
   app->theme = theme;
 
-  board_gtk_set_theme (app->theme);
-  goal_view_set_theme (app->theme);
-  if (app->goal != NULL)
-    {
-      goal_view_clear ();
-      goal_view_render (app->goal);
-    }
+  atomix_board_set_theme (app->board, app->theme);
+  goal_view_set_theme (app->goal_view, app->theme);
+}
+
+static void on_level_finished (AtomixBoard *board, gpointer data)
+{
+  game_level_finished ();
+}
+
+/* a move was made, undone or made again */
+static void on_moves_changed (AtomixBoard *board, gpointer data)
+{
+  if (app->state != GAME_STATE_RUNNING && app->state != GAME_STATE_RUNNING_UNMOVED)
+    return;
+
+  app->state = atomix_board_can_undo (board) ? GAME_STATE_RUNNING
+                                             : GAME_STATE_RUNNING_UNMOVED;
+  update_menu_item_state ();
 }
 
 static void on_time_limit_reached (Clock *clock, gpointer data)
@@ -774,10 +787,12 @@ static void game_init (void)
   clock_reset (CLOCK(app->clock));
 
   /* init the board */
-  board_gtk_init (app->theme, GTK_FIXED (app->fi_matrix));
+  app->board = atomix_board_new (app->theme, GTK_FIXED (app->fi_matrix));
+  g_signal_connect (app->board, "moves-changed", G_CALLBACK (on_moves_changed), NULL);
+  g_signal_connect (app->board, "level-finished", G_CALLBACK (on_level_finished), NULL);
 
   /* init goal */
-  goal_view_init (app->theme, GTK_FIXED (app->fi_goal));
+  app->goal_view = goal_view_new (app->theme, GTK_FIXED (app->fi_goal));
 
   g_signal_connect (app->clock, "limit-reached",
                     G_CALLBACK (on_time_limit_reached), NULL);
@@ -794,7 +809,7 @@ static void game_init (void)
   gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
 }
 
-void game_level_finished (void)
+static void game_level_finished (void)
 {
   controller_handle_action (GAME_ACTION_FINISHED);
 }
@@ -1022,6 +1037,12 @@ void update_menu_item_state (void)
   const CmdEnable *cmd_list = state_sensitivity[app->state];
   GAction *action;
 
+  /* atoms can be moved while a level is played, and not while paused */
+  if (app->board != NULL)
+    atomix_board_set_playable (app->board,
+                               app->state == GAME_STATE_RUNNING ||
+                               app->state == GAME_STATE_RUNNING_UNMOVED);
+
   for (i = 0; cmd_list[i].cmd != NULL; i++)
     {
       action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), cmd_list[i].cmd);
@@ -1032,7 +1053,8 @@ void update_menu_item_state (void)
   action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), "GameRedo");
   g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
                                (app->state == GAME_STATE_RUNNING ||
-                                app->state == GAME_STATE_RUNNING_UNMOVED) && redo_exists ());
+                                app->state == GAME_STATE_RUNNING_UNMOVED) &&
+                               app->board != NULL && atomix_board_can_redo (app->board));
 
   /* a saved game can be continued while no game is played */
   {
