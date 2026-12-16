@@ -25,6 +25,12 @@
     </section>
     <section>
       <item>
+        <attribute name="label" translatable="yes">_Fullscreen</attribute>
+        <attribute name="action">win.Fullscreen</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
         <attribute name="label" translatable="yes">_Scores</attribute>
         <attribute name="action">win.GameScores</attribute>
       </item>

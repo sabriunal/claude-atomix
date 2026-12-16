@@ -168,6 +168,24 @@ static void verb_GameUndo_cb (GSimpleAction *action, GVariant *variant, gpointer
   controller_handle_action (GAME_ACTION_UNDO);
 }
 
+static void verb_Fullscreen_cb (GSimpleAction *action, GVariant *state, gpointer data)
+{
+  if (g_variant_get_boolean (state))
+    gtk_window_fullscreen (GTK_WINDOW (app->mainwin));
+  else
+    gtk_window_unfullscreen (GTK_WINDOW (app->mainwin));
+}
+
+/* keeps the action in step when the window leaves or enters fullscreen
+ * some other way, for example through the window manager */
+static void on_fullscreened_changed (GObject *window, GParamSpec *pspec, gpointer data)
+{
+  GAction *action = g_action_map_lookup_action (G_ACTION_MAP (window), "Fullscreen");
+  gboolean fullscreened = gtk_window_is_fullscreen (GTK_WINDOW (window));
+
+  g_simple_action_set_state (G_SIMPLE_ACTION (action), g_variant_new_boolean (fullscreened));
+}
+
 static void verb_GameExit_cb (GSimpleAction *action, GVariant *variant, gpointer data)
 {
   if (app != NULL)
@@ -627,6 +645,7 @@ static const GActionEntry win_entries[] =
     { "GameUndo", verb_GameUndo_cb, NULL, NULL, NULL},
     { "GamePause", verb_GamePause_cb, NULL, NULL, NULL},
     { "GameScores", verb_GameScores_cb, NULL, NULL, NULL},
+    { "Fullscreen", NULL, NULL, "false", verb_Fullscreen_cb},
   };
 
 static const CmdEnable not_running[] =
@@ -775,6 +794,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
   const char *undo_move_accels[] = { "<Control>z", NULL };
   const char *quit_accels[] = { "<Control>q", NULL };
   const char *about_accels[] = { "<Shift>F1", NULL };
+  const char *fullscreen_accels[] = { "F11", NULL };
 
   gtk_window_set_default_icon_name (APP_ID);
 
@@ -787,6 +807,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
   gtk_application_set_accels_for_action (gtk_app, "win.GameUndo", undo_move_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameQuit", quit_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameAbout", about_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.Fullscreen", fullscreen_accels);
 }
 
 static void
@@ -797,6 +818,8 @@ app_activate (GApplication *app_instance, gpointer user_data)
 
     g_action_map_add_action_entries (G_ACTION_MAP (app->mainwin), win_entries,
                                      G_N_ELEMENTS (win_entries), app_instance);
+    g_signal_connect (app->mainwin, "notify::fullscreened",
+                      G_CALLBACK (on_fullscreened_changed), NULL);
 
     game_init ();
   }

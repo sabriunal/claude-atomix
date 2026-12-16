@@ -77,6 +77,13 @@
         <child>
           <object class="AdwShortcutsItem">
             <!-- Translators: in the Keyboard Shortcuts dialog, section "General" -->
+            <property name="title" translatable="yes" context="shortcut window">Toggle fullscreen</property>
+            <property name="accelerator">F11</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <!-- Translators: in the Keyboard Shortcuts dialog, section "General" -->
             <property name="title" translatable="yes" context="shortcut window">Keyboard shortcuts</property>
             <property name="accelerator">&lt;Control&gt;question</property>
           </object>

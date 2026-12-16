@@ -23,17 +23,19 @@
 #include "main.h"
 #include "scaled-paintable.h"
 
-#define ANIM_TIMEOUT     8     /* time in milliseconds between 
-                               two atom movements */
+#define ANIM_SPEED       30    /* speed of a moving atom, in tiles
+                                  per second */
 
 typedef struct
 {
-  guint timeout_id;
-  gint counter;
+  guint tick_id;		/* non-zero while an atom is moving */
+  GtkWidget *item;		/* the moving atom */
   gint dest_row;
   gint dest_col;
-  double x_step;
-  double y_step;
+  gint start_x, start_y;	/* positions on the canvas */
+  gint end_x, end_y;
+  gint64 start_time;		/* frame time of the first frame, 0 before it */
+  gint64 duration;		/* in microseconds */
 } AnimData;
 
 typedef struct
@@ -91,7 +93,9 @@ void board_gtk_render (void);
 static void render_tile (Tile *tile, gint row, gint col);
 GtkWidget* create_tile (double x, double y, Tile *tile);
 void move_item (GtkWidget *item, ItemDirection direc);
-int move_item_anim (void *data);
+static void start_item_anim (GtkWidget *item, gint start_x, gint start_y,
+                             guint dest_row, guint dest_col);
+static void stop_item_anim (void);
 static GtkWidget *get_item_by_row_col (guint row, guint col);
 
 static void selector_move_to (SelectorData *data, guint row, guint col);
@@ -167,9 +171,7 @@ static void get_row_col_by_item (GtkWidget *item, guint *row, guint *col)
 void move_item (GtkWidget *item, ItemDirection direc)
 {
   gint x1, y1;
-  gint new_x1, new_y1;
   guint src_row, src_col, dest_row, dest_col, tmp_row, tmp_col;
-  gint animstep;
   Tile *tile;
   gint tw, th;
 
@@ -228,44 +230,38 @@ void move_item (GtkWidget *item, ItemDirection direc)
 
     undo_push_move (item, src_row, src_col, dest_row, dest_col);
 
-    convert_to_canvas (board_theme, board_env, dest_row, dest_col, &new_x1, &new_y1);
     playfield_swap_tiles (board_sce, src_row, src_col, dest_row, dest_col);
 
     selector_hide (selector_data);
 
-    animstep = theme_get_animstep (board_theme);
-    if (direc == UP || direc == DOWN) {
-      anim_data->counter = (gint) (fabs (new_y1 - y1) / animstep);
-      anim_data->x_step = 0;
-      anim_data->y_step = (direc == DOWN) ? animstep : -animstep;
-    } else {
-      anim_data->counter = (gint) (fabs (new_x1 - x1) / animstep);
-      anim_data->x_step = (direc == RIGHT) ? animstep : -animstep;
-      anim_data->y_step = 0;
-    }
-
-    anim_data->dest_row = dest_row;
-    anim_data->dest_col = dest_col;
-
-    anim_data->timeout_id = g_timeout_add (ANIM_TIMEOUT, move_item_anim,
-                                           anim_data);
+    start_item_anim (item, x1, y1, dest_row, dest_col);
   }
 }
 
-int move_item_anim (void *data) {
-  //AnimData *anim_data = (AnimData *) data;
-  gint x, y;
+/* Moves the atom one frame further. The position follows the time that
+ * has passed, so the speed does not depend on the frame rate. */
+static gboolean move_item_anim (GtkWidget     *widget,
+                                GdkFrameClock *frame_clock,
+                                gpointer       data)
+{
+  gint64 now = gdk_frame_clock_get_frame_time (frame_clock);
+  gdouble progress;
 
-  if (anim_data->counter > 0) {
-    get_item_position (selector_data->sel_item, &x, &y);
-    gtk_fixed_move (GTK_FIXED (board_canvas), selector_data->sel_item,
-                    x + anim_data->x_step, y + anim_data->y_step);
-    anim_data->counter--;
+  if (anim_data->start_time == 0)
+    anim_data->start_time = now;
 
-    return TRUE;
+  progress = (gdouble) (now - anim_data->start_time) / anim_data->duration;
+  if (progress < 1.0) {
+    gtk_fixed_move (GTK_FIXED (board_canvas), anim_data->item,
+                    anim_data->start_x + (anim_data->end_x - anim_data->start_x) * progress,
+                    anim_data->start_y + (anim_data->end_y - anim_data->start_y) * progress);
+    return G_SOURCE_CONTINUE;
   }
-  // else
-  anim_data->timeout_id = 0;
+
+  gtk_fixed_move (GTK_FIXED (board_canvas), anim_data->item,
+                  anim_data->end_x, anim_data->end_y);
+  anim_data->tick_id = 0;
+  anim_data->item = NULL;
   selector_move_to (selector_data, anim_data->dest_row, anim_data->dest_col);
 
   if (goal_reached (board_goal, board_sce, anim_data->dest_row,
@@ -273,7 +269,39 @@ int move_item_anim (void *data) {
     game_level_finished ();
   } else if (selector_data->selected)
       selector_select (selector_data, selector_data->sel_item);
-  return FALSE;
+  return G_SOURCE_REMOVE;
+}
+
+static void start_item_anim (GtkWidget *item, gint start_x, gint start_y,
+                             guint dest_row, guint dest_col)
+{
+  gint tw, th, distance;
+
+  theme_get_tile_size (board_theme, &tw, &th);
+
+  anim_data->item = item;
+  anim_data->dest_row = dest_row;
+  anim_data->dest_col = dest_col;
+  anim_data->start_x = start_x;
+  anim_data->start_y = start_y;
+  convert_to_canvas (board_theme, board_env, dest_row, dest_col,
+                     &anim_data->end_x, &anim_data->end_y);
+
+  distance = MAX (ABS (anim_data->end_x - start_x), ABS (anim_data->end_y - start_y));
+  anim_data->duration = MAX ((gint64) distance * G_USEC_PER_SEC / (tw * ANIM_SPEED), 1);
+  anim_data->start_time = 0;
+
+  anim_data->tick_id = gtk_widget_add_tick_callback (GTK_WIDGET (board_canvas),
+                                                     move_item_anim, NULL, NULL);
+}
+
+static void stop_item_anim (void)
+{
+  if (anim_data->tick_id != 0)
+    gtk_widget_remove_tick_callback (GTK_WIDGET (board_canvas), anim_data->tick_id);
+
+  anim_data->tick_id = 0;
+  anim_data->item = NULL;
 }
 
 static void board_handle_arrow_event (GtkGestureClick *gesture,
@@ -284,7 +312,7 @@ static void board_handle_arrow_event (GtkGestureClick *gesture,
 {
   gtk_widget_grab_focus (GTK_WIDGET (board_canvas));
   /* is currently an object moved? */
-  if (anim_data->timeout_id != 0)
+  if (anim_data->tick_id != 0)
     return;
   if (app->state != GAME_STATE_RUNNING && app->state != GAME_STATE_RUNNING_UNMOVED)
     return;
@@ -428,12 +456,8 @@ void board_gtk_init (Theme * theme, gpointer canvas)
 
   /* Animation Data Setup */
   anim_data = g_new0 (AnimData, 1);
-  anim_data->timeout_id = 0;
-  anim_data->counter = 0;
-  anim_data->dest_row = 0;
-  anim_data->dest_col = 0;
-  anim_data->x_step = 0.0;
-  anim_data->y_step = 0.0;
+  anim_data->tick_id = 0;
+  anim_data->item = NULL;
 
   undo_clear ();
   level_items = g_new0 (LevelItems, 1);
@@ -535,7 +559,7 @@ static void board_handle_item_event (GtkGestureClick *gesture,
 
   gtk_widget_grab_focus (GTK_WIDGET (board_canvas));
   /* is currently an object moved? */
-  if (anim_data->timeout_id != 0)
+  if (anim_data->tick_id != 0)
     return;
   if (app->state != GAME_STATE_RUNNING && app->state != GAME_STATE_RUNNING_UNMOVED)
     return;
@@ -590,12 +614,7 @@ void board_gtk_init_level (PlayField * base_env, PlayField * sce, Goal * goal)
   gint row, col;
 
   /* init item anim structure */
-  anim_data->timeout_id = 0;
-  anim_data->counter = 0;
-  anim_data->dest_row = 0;
-  anim_data->dest_col = 0;
-  anim_data->x_step = 0.0;
-  anim_data->y_step = 0.0;
+  stop_item_anim ();
 
   /* reset undo of moves */
   undo_clear ();
@@ -704,12 +723,11 @@ void board_gtk_show (void)
 gboolean board_gtk_undo_move (void)
 {
   UndoMove *move;
-  gint x_src, y_src, x_dest, y_dest;
-  gint animstep;
+  gint x_dest, y_dest;
 
   g_return_val_if_fail (board_theme != NULL, FALSE);
 
-  if (anim_data->timeout_id != 0)
+  if (anim_data->tick_id != 0)
     return FALSE;
 
   move = undo_pop_move ();
@@ -725,32 +743,11 @@ gboolean board_gtk_undo_move (void)
     selector_move_to (selector_data, move->src_row, move->src_col);
   }
 
-  convert_to_canvas (board_theme, board_env, move->src_row,
-             move->src_col, &x_src, &y_src);
   convert_to_canvas (board_theme, board_env, move->dest_row,
              move->dest_col, &x_dest, &y_dest);
 
-  animstep = theme_get_animstep (board_theme);
-  if (move->src_col == move->dest_col) {
-    anim_data->counter = (gint) (fabs (y_dest - y_src) / animstep);
-    anim_data->x_step = 0;
-    anim_data->y_step = animstep;
-    if (move->src_row < move->dest_row)
-      anim_data->y_step = -(anim_data->y_step);
-  } else {
-    anim_data->counter = (gint) (fabs (x_dest - x_src) / animstep);
-    anim_data->x_step = animstep;
-    anim_data->y_step = 0;
-    if (move->src_col < move->dest_col)
-      anim_data->x_step = -(anim_data->x_step);
-  }
-
-  anim_data->dest_row = move->src_row;
-  anim_data->dest_col = move->src_col;
   selector_data->sel_item = move->item;
-
-  anim_data->timeout_id = g_timeout_add (ANIM_TIMEOUT,
-                                         move_item_anim, anim_data);
+  start_item_anim (move->item, x_dest, y_dest, move->src_row, move->src_col);
   g_free (move);
 
   return TRUE;
@@ -793,7 +790,7 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
    * key presses would not reach it any more. */
 
   /* is currently an object moved? */
-  if (anim_data->timeout_id != 0)
+  if (anim_data->tick_id != 0)
     return TRUE;
 
   switch (keyval) {
