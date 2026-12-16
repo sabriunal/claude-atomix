@@ -538,6 +538,12 @@ static void set_game_not_running_state (void)
   if (!app->practice)
     clear_progress ();
 
+  if (!app->practice && app->state != GAME_STATE_NOT_RUNNING)
+    {
+      app->last_score = app->score;
+      app->has_last_score = TRUE;
+    }
+
   if (app->score > 0 && !app->practice && app->high_scores != NULL) {
     games_scores_context_add_score (app->high_scores,
                                     app->score,
@@ -864,15 +870,45 @@ static void update_statistics (void)
 
   if (app->state == GAME_STATE_NOT_RUNNING)
     {
-      /* don't show anything */
-      gtk_label_set_text (GTK_LABEL (app->lb_level), "");
-      gtk_label_set_text (GTK_LABEL (app->lb_name), "");
-      gtk_label_set_text (GTK_LABEL (app->lb_formula), "");
-      gtk_label_set_text (GTK_LABEL (app->lb_score), "");
+      GString *text = g_string_new (NULL);
+      gint saved_level = get_saved_level ();
+
+      /* instead of empty statistics, tell what can be done */
+      if (app->has_last_score)
+        {
+          /* Translators: shown in the statistics while no game is played */
+          g_string_append_printf (text, ngettext ("The last game ended with %u point.",
+                                                  "The last game ended with %u points.",
+                                                  app->last_score),
+                                  app->last_score);
+          g_string_append (text, "\n\n");
+        }
+
+      if (saved_level >= 0)
+        {
+          guint saved_score = g_settings_get_uint (app->settings, "saved-score");
+
+          /* Translators: shown in the statistics while no game is played;
+           * %d is a level number, %u a score */
+          g_string_append_printf (text, ngettext ("A saved game continues at level %d with %u point.",
+                                                  "A saved game continues at level %d with %u points.",
+                                                  saved_score),
+                                  saved_level + 1, saved_score);
+        }
+      else
+        /* Translators: shown in the statistics while no game is played */
+        g_string_append (text, _("Start a new game, or choose a level to practice."));
+
+      gtk_label_set_text (GTK_LABEL (app->idle_label), text->str);
+      g_string_free (text, TRUE);
+
+      gtk_stack_set_visible_child_name (GTK_STACK (app->stats_stack), "idle");
       gtk_widget_set_visible (GTK_WIDGET (app->clock), FALSE);
     }
   else
     {
+      gtk_stack_set_visible_child_name (GTK_STACK (app->stats_stack), "game");
+
       /* set level number */
       str_buffer = g_new0 (gchar, 10);
       g_snprintf (str_buffer, 10, "%i", app->level_no);
@@ -1080,6 +1116,8 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
   app->continue_button = GTK_WIDGET (gtk_builder_get_object (builder, "continue_button"));
   app->settings = g_settings_new (APP_ID);
+  app->stats_stack = GTK_WIDGET (gtk_builder_get_object (builder, "stats_stack"));
+  app->idle_label = GTK_WIDGET (gtk_builder_get_object (builder, "idle_label"));
   restore_window_state (GTK_WINDOW (app->mainwin));
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
   app->toast_overlay = ADW_TOAST_OVERLAY (gtk_builder_get_object (builder, "toast_overlay"));

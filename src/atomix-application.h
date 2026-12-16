@@ -66,6 +66,10 @@ typedef struct
   Goal *goal;
   gint level_no;
   guint score;
+  guint last_score;		/* score of the last scored game */
+  gboolean has_last_score;
+  GtkWidget *stats_stack;
+  GtkWidget *idle_label;
   gboolean practice;		/* a game started from a chosen level: not scored */
   gint last_level_seconds;
 
