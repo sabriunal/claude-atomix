@@ -35,6 +35,12 @@
 #define ANIM_TIME_PER_TILE  22    /* milliseconds */
 #define ANIM_MAX_TIME      400    /* milliseconds */
 
+/* when the molecule is built, its atoms bounce one after the other */
+#define CELEBRATION_BOUNCE_TIME  420    /* milliseconds, for each atom */
+#define CELEBRATION_DELAY         70    /* milliseconds between the atoms */
+#define CELEBRATION_REST         250    /* milliseconds after the last atom */
+#define CELEBRATION_SCALE       0.3     /* how much an atom grows */
+
 typedef struct
 {
   guint tick_id;		/* non-zero while an atom is moving */
@@ -83,6 +89,9 @@ struct _AtomixBoard
   gboolean playable;		/* whether the player may move atoms */
 
   AnimData anim;
+  guint celebration_id;		/* non-zero while the molecule is celebrated */
+  gint64 celebration_start;	/* frame time of its first frame */
+  GSList *celebrated;		/* its atoms, in the order they bounce */
   SelectorData selector;
   GSList *moveables;		/* the widgets of the atoms */
   GSList *items;		/* the widgets of the level */
@@ -96,6 +105,7 @@ G_DEFINE_FINAL_TYPE (AtomixBoard, atomix_board, G_TYPE_OBJECT)
 enum
 {
   MOVES_CHANGED,
+  MOLECULE_BUILT,
   LEVEL_FINISHED,
   N_SIGNALS
 };
@@ -106,6 +116,8 @@ static void start_item_anim (AtomixBoard *board, GtkWidget *item,
                              gint start_x, gint start_y,
                              guint dest_row, guint dest_col);
 static void stop_item_anim (AtomixBoard *board);
+static void start_celebration (AtomixBoard *board);
+static void stop_celebration (AtomixBoard *board);
 
 static void selector_move_to (AtomixBoard *board, guint row, guint col);
 static void selector_unselect (AtomixBoard *board);
@@ -269,7 +281,10 @@ static gboolean move_item_anim (GtkWidget     *widget,
   selector_move_to (board, anim->dest_row, anim->dest_col);
 
   if (goal_reached (board->goal, board->sce, anim->dest_row, anim->dest_col))
-    g_signal_emit (board, signals[LEVEL_FINISHED], 0);
+    {
+      g_signal_emit (board, signals[MOLECULE_BUILT], 0);
+      start_celebration (board);
+    }
   else if (board->selector.selected)
     selector_select (board, board->selector.sel_item);
 
@@ -302,6 +317,102 @@ static void start_item_anim (AtomixBoard *board, GtkWidget *item,
                                                 move_item_anim, board, NULL);
 }
 
+/* whether an atom moves, or the molecule is celebrated: the player has
+ * to wait */
+gboolean atomix_board_is_busy (AtomixBoard *board)
+{
+  g_return_val_if_fail (ATOMIX_IS_BOARD (board), FALSE);
+
+  return board->anim.tick_id != 0 || board->celebration_id != 0;
+}
+
+static gint compare_positions (gconstpointer a, gconstpointer b, gpointer data)
+{
+  AtomixBoard *board = data;
+  gint ax, ay, bx, by;
+
+  get_item_position (board, (GtkWidget *) a, &ax, &ay);
+  get_item_position (board, (GtkWidget *) b, &bx, &by);
+
+  return ay != by ? ay - by : ax - bx;
+}
+
+/* grows and shrinks an atom around its centre; scale 1 leaves it as it is */
+static void scale_item (AtomixBoard *board, GtkWidget *item, gdouble scale)
+{
+  GskTransform *transform = NULL;
+  gint x, y, tw, th;
+
+  get_item_position (board, item, &x, &y);
+  theme_get_tile_size (board->theme, &tw, &th);
+
+  transform = gsk_transform_translate (transform, &GRAPHENE_POINT_INIT (x + tw / 2.0, y + th / 2.0));
+  transform = gsk_transform_scale (transform, scale, scale);
+  transform = gsk_transform_translate (transform, &GRAPHENE_POINT_INIT (-tw / 2.0, -th / 2.0));
+  gtk_fixed_set_child_transform (board->canvas, item, transform);
+  gsk_transform_unref (transform);
+}
+
+static gboolean celebrate (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer data)
+{
+  AtomixBoard *board = ATOMIX_BOARD (data);
+  gint64 now = gdk_frame_clock_get_frame_time (frame_clock);
+  gint64 elapsed, total;
+  GSList *l;
+  gint i;
+
+  if (board->celebration_start == 0)
+    board->celebration_start = now;
+  elapsed = (now - board->celebration_start) / 1000;
+
+  for (l = board->celebrated, i = 0; l != NULL; l = l->next, i++)
+    {
+      gdouble t = (gdouble) (elapsed - i * CELEBRATION_DELAY) / CELEBRATION_BOUNCE_TIME;
+
+      if (t > 0.0 && t < 1.0)
+        scale_item (board, l->data, 1.0 + CELEBRATION_SCALE * sin (G_PI * t));
+      else
+        scale_item (board, l->data, 1.0);
+    }
+
+  total = CELEBRATION_BOUNCE_TIME + CELEBRATION_REST +
+          (gint64) MAX ((gint) g_slist_length (board->celebrated) - 1, 0) * CELEBRATION_DELAY;
+  if (elapsed < total)
+    return G_SOURCE_CONTINUE;
+
+  board->celebration_id = 0;
+  g_clear_pointer (&board->celebrated, g_slist_free);
+  g_signal_emit (board, signals[LEVEL_FINISHED], 0);
+
+  return G_SOURCE_REMOVE;
+}
+
+/* the atoms of the molecule bounce, then the level is finished */
+static void start_celebration (AtomixBoard *board)
+{
+  stop_celebration (board);
+  selector_hide (board);
+
+  board->celebrated = g_slist_sort_with_data (g_slist_copy (board->moveables),
+                                              compare_positions, board);
+  board->celebration_start = 0;
+  board->celebration_id = gtk_widget_add_tick_callback (GTK_WIDGET (board->canvas),
+                                                        celebrate, board, NULL);
+}
+
+static void stop_celebration (AtomixBoard *board)
+{
+  GSList *l;
+
+  if (board->celebration_id != 0 && board->canvas != NULL)
+    gtk_widget_remove_tick_callback (GTK_WIDGET (board->canvas), board->celebration_id);
+  board->celebration_id = 0;
+
+  for (l = board->celebrated; l != NULL; l = l->next)
+    scale_item (board, l->data, 1.0);
+  g_clear_pointer (&board->celebrated, g_slist_free);
+}
+
 static void stop_item_anim (AtomixBoard *board)
 {
   if (board->anim.tick_id != 0 && board->canvas != NULL)
@@ -321,7 +432,7 @@ static void on_arrow_pressed (GtkGestureClick *gesture,
 
   gtk_widget_grab_focus (GTK_WIDGET (board->canvas));
   /* is currently an object moved? */
-  if (board->anim.tick_id != 0 || !board->playable)
+  if (atomix_board_is_busy (board) || !board->playable)
     return;
 
   if (board->selector.selected) {
@@ -502,7 +613,7 @@ static void on_atom_pressed (GtkGestureClick *gesture,
 
   gtk_widget_grab_focus (GTK_WIDGET (board->canvas));
   /* is currently an object moved? */
-  if (board->anim.tick_id != 0 || !board->playable)
+  if (atomix_board_is_busy (board) || !board->playable)
     return;
 
   selector->mouse_steering = TRUE;
@@ -657,6 +768,9 @@ void atomix_board_clear (AtomixBoard *board)
 {
   g_return_if_fail (ATOMIX_IS_BOARD (board));
 
+  /* a level left before its celebration ends is not finished */
+  stop_celebration (board);
+
   g_slist_foreach (board->items, remove_from_canvas, board);
   g_clear_pointer (&board->items, g_slist_free);
   g_clear_pointer (&board->moveables, g_slist_free);
@@ -734,7 +848,7 @@ gboolean atomix_board_undo_move (AtomixBoard *board)
 
   g_return_val_if_fail (ATOMIX_IS_BOARD (board), FALSE);
 
-  if (board->anim.tick_id != 0)
+  if (atomix_board_is_busy (board))
     return FALSE;
 
   move = undo_history_undo (board->history);
@@ -756,7 +870,7 @@ gboolean atomix_board_redo_move (AtomixBoard *board)
 
   g_return_val_if_fail (ATOMIX_IS_BOARD (board), FALSE);
 
-  if (board->anim.tick_id != 0)
+  if (atomix_board_is_busy (board))
     return FALSE;
 
   move = undo_history_redo (board->history);
@@ -1007,7 +1121,7 @@ gboolean atomix_board_handle_key (AtomixBoard *board, guint keyval)
    * key presses would not reach it any more. */
 
   /* is currently an object moved? */
-  if (board->anim.tick_id != 0 || board->env == NULL)
+  if (atomix_board_is_busy (board) || board->env == NULL)
     return TRUE;
 
   switch (keyval) {
@@ -1175,6 +1289,7 @@ static void atomix_board_dispose (GObject *object)
   AtomixBoard *board = ATOMIX_BOARD (object);
 
   stop_item_anim (board);
+  stop_celebration (board);
 
   if (board->key_controller != NULL)
     {
@@ -1214,9 +1329,19 @@ static void atomix_board_class_init (AtomixBoardClass *klass)
                   0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 
   /**
+   * AtomixBoard::molecule-built:
+   *
+   * Emitted when the molecule is built; its atoms are celebrated then,
+   * and the level is finished after that.
+   */
+  signals[MOLECULE_BUILT] =
+    g_signal_new ("molecule-built", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
+                  0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+
+  /**
    * AtomixBoard::level-finished:
    *
-   * Emitted when the molecule is built.
+   * Emitted when the molecule has been built and celebrated.
    */
   signals[LEVEL_FINISHED] =
     g_signal_new ("level-finished", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,

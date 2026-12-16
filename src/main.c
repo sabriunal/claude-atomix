@@ -684,6 +684,7 @@ static void set_game_not_running_state (void)
   app->goal = NULL;
   app->score = 0;
   app->practice = FALSE;
+  app->celebrating = FALSE;
   app->state = GAME_STATE_NOT_RUNNING;
 }
 
@@ -727,6 +728,8 @@ static void setup_level (void)
   PlayField *sce_pf;
 
   g_return_if_fail (app != NULL);
+
+  app->celebrating = FALSE;
 
   if (app->level == NULL)
     return;
@@ -865,8 +868,18 @@ static void on_dark_changed (AdwStyleManager *style_manager, GParamSpec *pspec, 
   goal_view_set_theme (app->goal_view, app->theme);
 }
 
+/* the time stops when the molecule is built, while its atoms are
+ * celebrated; meanwhile the level cannot be changed */
+static void on_molecule_built (AtomixBoard *board, gpointer data)
+{
+  clock_stop (CLOCK (app->clock));
+  app->celebrating = TRUE;
+  update_menu_item_state ();
+}
+
 static void on_level_finished (AtomixBoard *board, gpointer data)
 {
+  app->celebrating = FALSE;
   game_level_finished ();
 }
 
@@ -915,6 +928,7 @@ static void game_init (void)
   /* init the board */
   app->board = atomix_board_new (app->theme, GTK_FIXED (app->fi_matrix));
   g_signal_connect (app->board, "moves-changed", G_CALLBACK (on_moves_changed), NULL);
+  g_signal_connect (app->board, "molecule-built", G_CALLBACK (on_molecule_built), NULL);
   g_signal_connect (app->board, "level-finished", G_CALLBACK (on_level_finished), NULL);
 
   /* init goal */
@@ -1175,11 +1189,23 @@ void update_menu_item_state (void)
       g_simple_action_set_enabled (G_SIMPLE_ACTION (action), cmd_list[i].enabled);
     }
 
+  /* while the built molecule is celebrated, the level is over */
+  if (app->celebrating)
+    {
+      const gchar *busy[] = { "GamePause", "GameUndo", "LevelReset", NULL };
+
+      for (i = 0; busy[i] != NULL; i++)
+        {
+          action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), busy[i]);
+          g_simple_action_set_enabled (G_SIMPLE_ACTION (action), FALSE);
+        }
+    }
+
   /* undone moves can be made again while the level is played */
   action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), "GameRedo");
   g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
                                (app->state == GAME_STATE_RUNNING ||
-                                app->state == GAME_STATE_RUNNING_UNMOVED) &&
+                                app->state == GAME_STATE_RUNNING_UNMOVED) && !app->celebrating &&
                                app->board != NULL && atomix_board_can_redo (app->board));
 
   /* a saved game can be continued while no game is played */

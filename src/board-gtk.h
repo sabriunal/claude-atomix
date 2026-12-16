@@ -61,6 +61,8 @@ void atomix_board_show_logo (AtomixBoard * board, gboolean visible);
 
 gboolean atomix_board_handle_key (AtomixBoard * board, guint keyval);
 
+gboolean atomix_board_is_busy (AtomixBoard * board);
+
 GVariant *atomix_board_save_moves (AtomixBoard * board);
 
 gboolean atomix_board_restore_moves (AtomixBoard * board, GVariant * moves);

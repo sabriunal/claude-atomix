@@ -76,7 +76,8 @@ typedef struct
   guint score_timeout_id;
   GtkWidget *stats_stack;
   GtkWidget *idle_label;
-  gboolean practice;		/* a game started from a chosen level: not scored */
+  gboolean practice;
+  gboolean celebrating;		/* the molecule is built, the level ends soon */		/* a game started from a chosen level: not scored */
   gint last_level_seconds;
 
   GamesScoresContext *high_scores;
