@@ -48,6 +48,7 @@ typedef struct
   GtkWidget *lb_formula;
   GtkWidget *lb_score;
   GtkWidget *clock;
+  GtkWidget *game_button;
   GtkWidget *pause_button;
   GtkWidget *paused_label;
 

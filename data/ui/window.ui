@@ -8,10 +8,6 @@
         <attribute name="label" translatable="yes">Pause/Continue Game</attribute>
         <attribute name="action">win.GamePause</attribute>
       </item>
-      <item>
-        <attribute name="label" translatable="yes">End Game</attribute>
-        <attribute name="action">win.GameEnd</attribute>
-      </item>
     </section>
     <section>
       <item>
@@ -49,7 +45,7 @@
         <child type="top">
           <object class="AdwHeaderBar" id="headerbar">
             <child type="start">
-              <object class="GtkButton">
+              <object class="GtkButton" id="game_button">
                 <property name="label" translatable="yes">New Game</property>
                 <property name="action-name">win.GameNew</property>
               </object>

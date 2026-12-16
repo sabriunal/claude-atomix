@@ -314,6 +314,12 @@ static void controller_handle_action (GameAction action)
 	        board_gtk_show ();
 	        app->state = (undo_exists())?GAME_STATE_RUNNING:GAME_STATE_RUNNING_UNMOVED;
 	      }
+      else if (action == GAME_ACTION_END)
+	      {
+	        gtk_widget_set_visible (app->paused_label, FALSE);
+	        level_cleanup_view ();
+	        set_game_not_running_state ();
+	      }
       break;
     default:
       g_assert_not_reached ();
@@ -658,7 +664,7 @@ static const CmdEnable running[] =
 static const CmdEnable paused[] =
   {
     { "GameNew",      FALSE },
-    { "GameEnd",      FALSE },
+    { "GameEnd",      TRUE  },
     { "LevelSelect",  FALSE },
     { "LevelReset",   FALSE },
     { "GameUndo",     FALSE },
@@ -681,6 +687,17 @@ void update_menu_item_state (void)
     {
       action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), cmd_list[i].cmd);
       g_simple_action_set_enabled (G_SIMPLE_ACTION (action), cmd_list[i].enabled);
+    }
+
+  /* the header bar button starts a game, or ends the one being played */
+  if (app->game_button != NULL)
+    {
+      gboolean running = app->state != GAME_STATE_NOT_RUNNING;
+
+      gtk_button_set_label (GTK_BUTTON (app->game_button),
+                            running ? _("End Game") : _("New Game"));
+      gtk_actionable_set_action_name (GTK_ACTIONABLE (app->game_button),
+                                      running ? "win.GameEnd" : "win.GameNew");
     }
 
   if (app->pause_button != NULL)
@@ -726,6 +743,7 @@ static AtomixApp *create_gui (GApplication *app_instance)
   /* create canvas widgets */
   app->fi_matrix = GTK_WIDGET (gtk_builder_get_object (builder, "game_fixed"));
   app->fi_goal = GTK_WIDGET (gtk_builder_get_object (builder, "preview_fixed"));
+  app->game_button = GTK_WIDGET (gtk_builder_get_object (builder, "game_button"));
   app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
 
