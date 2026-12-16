@@ -51,6 +51,7 @@ typedef struct
   GtkWidget *game_button;
   GtkWidget *pause_button;
   GtkWidget *paused_label;
+  AdwToastOverlay *toast_overlay;
 
   LevelManager *lm;
   ThemeManager *tm;
@@ -61,6 +62,7 @@ typedef struct
   Goal *goal;
   gint level_no;
   guint score;
+  gint last_level_seconds;
 
   GamesScoresContext *high_scores;
   GamesScoresCategory *current_category;

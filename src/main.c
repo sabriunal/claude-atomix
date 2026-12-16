@@ -32,6 +32,9 @@
 
 AtomixApp *app;
 
+/* the time a level may take to earn points, in seconds */
+#define LEVEL_TIME_LIMIT 300
+
 typedef enum
   {
     GAME_ACTION_NEW,
@@ -52,8 +55,9 @@ static void level_cleanup_view (void);
 static void atomix_exit (void);
 static void game_init (void);
 static void update_statistics (void);
-static void view_congratulations (void);
-static void calculate_score (void);
+static void view_congratulations (guint final_score);
+static guint calculate_score (void);
+static void show_level_finished (const gchar *level_name, guint points);
 
 /* ===============================================================
       
@@ -290,19 +294,28 @@ static void controller_handle_action (GameAction action)
 	        break;
 
 	      case GAME_ACTION_FINISHED:
-	        calculate_score ();
-	        if (level_manager_is_last_level (app->lm, app->level))
-	          {
-	            level_cleanup_view ();
-	            set_game_not_running_state ();
-	            view_congratulations ();
-	          }
-	        else
-	          {
-	            level_cleanup_view ();
-	            set_next_level ();
-	            setup_level ();
-	          }
+	        {
+	          guint points = calculate_score ();
+
+	          if (level_manager_is_last_level (app->lm, app->level))
+	            {
+	              guint final_score = app->score;
+
+	              level_cleanup_view ();
+	              set_game_not_running_state ();
+	              view_congratulations (final_score);
+	            }
+	          else
+	            {
+	              gchar *name = g_strdup (_(level_get_name (app->level)));
+
+	              level_cleanup_view ();
+	              set_next_level ();
+	              setup_level ();
+	              show_level_finished (name, points);
+	              g_free (name);
+	            }
+	        }
 	        break;
 
 	      case GAME_ACTION_RESTART:
@@ -555,24 +568,52 @@ void game_level_finished (void)
   controller_handle_action (GAME_ACTION_FINISHED);
 }
 
-static void calculate_score (void)
+/* Adds the points for the level just finished to the score and returns
+ * them: one point for every second left of the five minutes a level
+ * may take. */
+static guint calculate_score (void)
 {
   gint seconds = clock_get_elapsed (CLOCK (app->clock));
+  guint points = (guint) MAX (LEVEL_TIME_LIMIT - seconds, 0);
 
-  if (seconds > 300)
-    return;
+  app->last_level_seconds = seconds;
+  app->score += points;
 
-  if (app->score == 0)
-    app->score = 300 - seconds;
-  else
-    app->score = app->score * (2 - (seconds / 300));
+  return points;
 }
 
-static void view_congratulations (void)
+/* tells the player how the level went, while the next one starts */
+static void show_level_finished (const gchar *level_name, guint points)
+{
+  gint seconds = app->last_level_seconds;
+  gchar *time;
+  gchar *title;
+  AdwToast *toast;
+
+  time = g_strdup_printf ("%d:%02d", seconds / 60, seconds % 60);
+  /* Translators: shown when a level is finished: the molecule's name, the
+   * time it took (minutes:seconds) and the points earned */
+  title = g_strdup_printf (ngettext ("%s built in %s: %u point",
+                                     "%s built in %s: %u points", points),
+                           level_name, time, points);
+
+  toast = adw_toast_new (title);
+  adw_toast_set_timeout (toast, 3);
+  adw_toast_overlay_add_toast (app->toast_overlay, toast);
+
+  g_free (title);
+  g_free (time);
+}
+
+static void view_congratulations (guint final_score)
 {
   AdwDialog *dlg;
+  gchar *body;
 
   dlg = adw_alert_dialog_new (_("Congratulations! You have finished all Atomix levels."), NULL);
+  body = g_strdup_printf (_("Your score is %u."), final_score);
+  adw_alert_dialog_set_body (ADW_ALERT_DIALOG (dlg), body);
+  g_free (body);
   adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dlg), "close", _("_Close"));
   adw_dialog_present (dlg, app->mainwin);
 }
@@ -767,6 +808,7 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->game_button = GTK_WIDGET (gtk_builder_get_object (builder, "game_button"));
   app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
+  app->toast_overlay = ADW_TOAST_OVERLAY (gtk_builder_get_object (builder, "toast_overlay"));
 
   stats_grid = GTK_WIDGET (gtk_builder_get_object (builder, "stats_grid"));
   time_label = GTK_WIDGET (gtk_builder_get_object (builder, "time_label"));
