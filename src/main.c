@@ -37,7 +37,6 @@ typedef enum
     GAME_ACTION_END,
     GAME_ACTION_PAUSE,
     GAME_ACTION_CONTINUE,
-    GAME_ACTION_SKIP,
     GAME_ACTION_UNDO,
     GAME_ACTION_FINISHED,
     GAME_ACTION_RESTART,
@@ -47,6 +46,7 @@ static void controller_handle_action (GameAction action);
 static void set_game_not_running_state (void);
 static gboolean set_next_level (void);
 static void setup_level (void);
+static void start_level (guint index);
 static void level_cleanup_view (void);
 static void atomix_exit (void);
 static void game_init (void);
@@ -69,9 +69,83 @@ static void verb_GameEnd_cb (GSimpleAction *action, GVariant *variant, gpointer 
   controller_handle_action (GAME_ACTION_END);
 }
 
-static void verb_GameSkip_cb (GSimpleAction *action, GVariant *variant, gpointer data)
+static void on_level_row_activated (AdwActionRow *row, gpointer data)
 {
-  controller_handle_action (GAME_ACTION_SKIP);
+  guint index = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (row), "level-index"));
+
+  adw_dialog_close (ADW_DIALOG (data));
+  start_level (index);
+}
+
+static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpointer data)
+{
+  AdwDialog *dialog;
+  GtkWidget *toolbar, *page, *group;
+  GtkWidget *focus_row = NULL;
+  guint n_levels, i;
+  gint current = -1;
+
+  if (app->level != NULL)
+    current = level_manager_get_level_index (app->lm, app->level);
+
+  dialog = adw_dialog_new ();
+  adw_dialog_set_title (dialog, _("Select Level"));
+  adw_dialog_set_content_width (dialog, 360);
+  adw_dialog_set_content_height (dialog, 560);
+
+  page = adw_preferences_page_new ();
+  group = adw_preferences_group_new ();
+  adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
+
+  n_levels = level_manager_get_n_levels (app->lm);
+  for (i = 0; i < n_levels; i++)
+    {
+      Level *level = level_manager_get_level (app->lm, i);
+      GtkWidget *row, *number;
+      gchar *text;
+
+      if (level == NULL)
+        continue;
+
+      row = adw_action_row_new ();
+      text = g_markup_escape_text (_(level_get_name (level)), -1);
+      adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), text);
+      g_free (text);
+      adw_action_row_set_subtitle (ADW_ACTION_ROW (row), level_get_formula (level));
+      gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), TRUE);
+
+      text = g_strdup_printf ("%u", i + 1);
+      number = gtk_label_new (text);
+      g_free (text);
+      gtk_label_set_width_chars (GTK_LABEL (number), 2);
+      gtk_label_set_xalign (GTK_LABEL (number), 1.0);
+      gtk_widget_add_css_class (number, "dim-label");
+      gtk_widget_add_css_class (number, "numeric");
+      adw_action_row_add_prefix (ADW_ACTION_ROW (row), number);
+
+      if ((gint) i == current)
+        {
+          adw_action_row_add_suffix (ADW_ACTION_ROW (row),
+                                     gtk_image_new_from_icon_name ("object-select-symbolic"));
+          focus_row = row;
+        }
+
+      g_object_set_data (G_OBJECT (row), "level-index", GUINT_TO_POINTER (i));
+      g_signal_connect (row, "activated", G_CALLBACK (on_level_row_activated), dialog);
+      adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
+
+      g_object_unref (level);
+    }
+
+  toolbar = adw_toolbar_view_new ();
+  adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (toolbar), adw_header_bar_new ());
+  adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (toolbar), page);
+  adw_dialog_set_child (dialog, toolbar);
+
+  if (focus_row != NULL)
+    adw_dialog_set_focus (dialog, focus_row);
+
+  adw_dialog_present (dialog, app->mainwin);
 }
 
 static void verb_GameReset_cb (GSimpleAction *action, GVariant *variant, gpointer data)
@@ -194,16 +268,6 @@ static void controller_handle_action (GameAction action)
 	        board_gtk_hide ();
 	        gtk_widget_set_visible (app->paused_label, TRUE);
 	        app->state = GAME_STATE_PAUSED;
-	        break;
-
-	      case GAME_ACTION_SKIP:
-	        level_cleanup_view ();
-
-	        if (set_next_level ())
-	          setup_level ();
-	        else
-	          set_game_not_running_state ();
-
 	        break;
 
 	      case GAME_ACTION_FINISHED:
@@ -368,6 +432,43 @@ static void setup_level (void)
   g_object_unref (sce_pf);
 }
 
+/* Starts the level at the given position of the level sequence. When no
+ * game is running a new one is started; otherwise the current level is
+ * replaced and the score collected so far is kept. */
+static void start_level (guint index)
+{
+  Level *level;
+  PlayField *goal_pf;
+
+  if (app->state == GAME_STATE_PAUSED)
+    return;
+
+  level = level_manager_get_level (app->lm, index);
+  if (level == NULL)
+    return;
+
+  if (app->state == GAME_STATE_NOT_RUNNING)
+    app->score = 0;
+  else
+    level_cleanup_view ();
+
+  g_clear_object (&app->level);
+  g_clear_object (&app->goal);
+
+  app->level = level;
+  app->level_no = index + 1;
+  goal_pf = level_get_goal (app->level);
+  app->goal = goal_new (goal_pf);
+  g_object_unref (goal_pf);
+
+  setup_level ();
+  app->state = GAME_STATE_RUNNING_UNMOVED;
+
+  update_menu_item_state ();
+  update_statistics ();
+  gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
+}
+
 static void level_cleanup_view (void)
 {
   board_gtk_clear ();
@@ -514,7 +615,7 @@ static const GActionEntry win_entries[] =
   {
     { "GameNew", verb_GameNew_cb, NULL, NULL, NULL},
     { "GameEnd", verb_GameEnd_cb, NULL, NULL, NULL},
-    { "LevelSkip", verb_GameSkip_cb, NULL, NULL, NULL},
+    { "LevelSelect", verb_LevelSelect_cb, NULL, NULL, NULL},
     { "LevelReset", verb_GameReset_cb, NULL, NULL, NULL},
     { "GameUndo", verb_GameUndo_cb, NULL, NULL, NULL},
     { "GamePause", verb_GamePause_cb, NULL, NULL, NULL},
@@ -525,7 +626,7 @@ static const CmdEnable not_running[] =
   {
     { "GameNew",      TRUE  },
     { "GameEnd",      FALSE },
-    { "LevelSkip",    FALSE },
+    { "LevelSelect",  TRUE  },
     { "LevelReset",   FALSE },
     { "GameUndo",     FALSE },
     { "GamePause",    FALSE },
@@ -536,7 +637,7 @@ static const CmdEnable running_unmoved[] =
   {
     { "GameNew",      FALSE },
     { "GameEnd",      TRUE  },
-    { "LevelSkip",    TRUE  },
+    { "LevelSelect",  TRUE  },
     { "LevelReset",   FALSE },
     { "GameUndo",     FALSE },
     { "GamePause",    TRUE  },
@@ -547,7 +648,7 @@ static const CmdEnable running[] =
   {
     { "GameNew",      FALSE },
     { "GameEnd",      TRUE  },
-    { "LevelSkip",    TRUE  },
+    { "LevelSelect",  TRUE  },
     { "LevelReset",   TRUE  },
     { "GameUndo",     TRUE  },
     { "GamePause",    TRUE  },
@@ -558,7 +659,7 @@ static const CmdEnable paused[] =
   {
     { "GameNew",      FALSE },
     { "GameEnd",      FALSE },
-    { "LevelSkip",    FALSE },
+    { "LevelSelect",  FALSE },
     { "LevelReset",   FALSE },
     { "GameUndo",     FALSE },
     { "GamePause",    TRUE  },
@@ -650,7 +751,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
   GtkApplication *gtk_app = GTK_APPLICATION (app_instance);
   const char *new_game_accels[] = { "<Control>n", NULL };
   const char *pause_game_accels[] = { "<Control>p", NULL };
-  const char *skip_level_accels[] = { "<Control>s", NULL };
+  const char *select_level_accels[] = { "<Control>l", NULL };
   const char *undo_move_accels[] = { "<Control>z", NULL };
   const char *quit_accels[] = { "<Control>q", NULL };
   const char *about_accels[] = { "<Shift>F1", NULL };
@@ -662,7 +763,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
 
   gtk_application_set_accels_for_action (gtk_app, "win.GameNew", new_game_accels);
   gtk_application_set_accels_for_action (gtk_app, "win.GamePause", pause_game_accels);
-  gtk_application_set_accels_for_action (gtk_app, "win.LevelSkip", skip_level_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.LevelSelect", select_level_accels);
   gtk_application_set_accels_for_action (gtk_app, "win.GameUndo", undo_move_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameQuit", quit_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameAbout", about_accels);

@@ -328,6 +328,47 @@ Level *level_manager_get_next_level (LevelManager *lm, Level *current_level)
   return level;
 }
 
+guint level_manager_get_n_levels (LevelManager *lm)
+{
+  g_return_val_if_fail (IS_LEVEL_MANAGER (lm), 0);
+
+  return g_list_length (lm->priv->level_seq);
+}
+
+Level *level_manager_get_level (LevelManager *lm, guint index)
+{
+  const gchar *levelname;
+  gchar *filename;
+
+  g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
+  g_return_val_if_fail (lm->priv->initialized, NULL);
+
+  levelname = g_list_nth_data (lm->priv->level_seq, index);
+  if (levelname == NULL)
+    return NULL;
+
+  filename = g_hash_table_lookup (lm->priv->levels, levelname);
+  if (filename == NULL)
+    return NULL;
+
+  return load_level (filename);
+}
+
+gint level_manager_get_level_index (LevelManager *lm, Level *level)
+{
+  GList *result;
+
+  g_return_val_if_fail (IS_LEVEL_MANAGER (lm), -1);
+  g_return_val_if_fail (IS_LEVEL (level), -1);
+
+  result = g_list_find_custom (lm->priv->level_seq, level_get_name (level),
+                               (GCompareFunc) g_ascii_strcasecmp);
+  if (result == NULL)
+    return -1;
+
+  return g_list_position (lm->priv->level_seq, result);
+}
+
 static void add_level_to_list (gchar *key, gpointer value, GList **list)
 {
   *list =

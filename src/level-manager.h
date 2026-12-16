@@ -55,4 +55,10 @@ GList *level_manager_get_available_levels (LevelManager * lm);
 
 gboolean level_manager_is_last_level (LevelManager * lm, Level * level);
 
+guint level_manager_get_n_levels (LevelManager * lm);
+
+Level *level_manager_get_level (LevelManager * lm, guint index);
+
+gint level_manager_get_level_index (LevelManager * lm, Level * level);
+
 #endif /* _ATOMIX_LEVEL_MANAGER_H_ */

@@ -23,8 +23,8 @@
         <child>
           <object class="AdwShortcutsItem">
             <!-- Translators: in the Keyboard Shortcuts dialog, section "Game" -->
-            <property name="title" translatable="yes" context="shortcut window">Skip level</property>
-            <property name="accelerator">&lt;Control&gt;s</property>
+            <property name="title" translatable="yes" context="shortcut window">Select level</property>
+            <property name="accelerator">&lt;Control&gt;l</property>
           </object>
         </child>
         <child>
