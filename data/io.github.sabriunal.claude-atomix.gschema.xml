@@ -11,6 +11,11 @@
       <summary>Score of the saved game</summary>
       <description>The score collected in the saved game before its current level.</description>
     </key>
+    <key name="finished-levels" type="as">
+      <default>[]</default>
+      <summary>Finished levels</summary>
+      <description>The names of the levels that have been finished at least once, in a game or for practice.</description>
+    </key>
     <key name="window-width" type="i">
       <default>1000</default>
       <summary>Window width</summary>

@@ -112,13 +112,40 @@ static void on_level_row_activated (AdwActionRow *row, gpointer data)
   start_level (index);
 }
 
+/* whether the level has been finished at least once */
+static gboolean is_level_finished (Level *level)
+{
+  g_auto (GStrv) finished = g_settings_get_strv (app->settings, "finished-levels");
+
+  return g_strv_contains ((const gchar * const *) finished, level_get_name (level));
+}
+
+static void mark_level_finished (Level *level)
+{
+  g_auto (GStrv) finished = NULL;
+  g_autoptr (GStrvBuilder) builder = NULL;
+
+  if (is_level_finished (level))
+    return;
+
+  finished = g_settings_get_strv (app->settings, "finished-levels");
+  builder = g_strv_builder_new ();
+  g_strv_builder_addv (builder, (const gchar **) finished);
+  g_strv_builder_add (builder, level_get_name (level));
+  g_strfreev (finished);
+  finished = g_strv_builder_end (builder);
+
+  g_settings_set_strv (app->settings, "finished-levels", (const gchar * const *) finished);
+}
+
 static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpointer data)
 {
   AdwDialog *dialog;
   GtkWidget *toolbar, *page, *group;
   GtkWidget *focus_row = NULL;
-  guint n_levels, i;
+  guint n_levels, n_finished = 0, i;
   gint current = -1;
+  gchar *description;
 
   if (app->level != NULL)
     current = level_manager_get_level_index (app->lm, app->level);
@@ -130,13 +157,6 @@ static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpoin
 
   page = adw_preferences_page_new ();
   group = adw_preferences_group_new ();
-  if (app->state != GAME_STATE_NOT_RUNNING && !app->practice)
-    adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
-                                           _("A level chosen here is played for practice and earns no points. "
-                                             "The current game ends, and its score is kept."));
-  else
-    adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
-                                           _("A level chosen here is played for practice and earns no points."));
   adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
   n_levels = level_manager_get_n_levels (app->lm);
@@ -165,10 +185,26 @@ static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpoin
       gtk_widget_add_css_class (number, "numeric");
       adw_action_row_add_prefix (ADW_ACTION_ROW (row), number);
 
+      if (is_level_finished (level))
+        {
+          GtkWidget *check = gtk_image_new_from_icon_name ("object-select-symbolic");
+
+          gtk_widget_add_css_class (check, "success");
+          gtk_widget_set_tooltip_text (check, _("Finished"));
+          gtk_accessible_update_property (GTK_ACCESSIBLE (check),
+                                          GTK_ACCESSIBLE_PROPERTY_LABEL, _("Finished"), -1);
+          adw_action_row_add_suffix (ADW_ACTION_ROW (row), check);
+          n_finished++;
+        }
+
       if ((gint) i == current)
         {
-          adw_action_row_add_suffix (ADW_ACTION_ROW (row),
-                                     gtk_image_new_from_icon_name ("object-select-symbolic"));
+          GtkWidget *playing = gtk_image_new_from_icon_name ("media-playback-start-symbolic");
+
+          gtk_widget_set_tooltip_text (playing, _("Being played"));
+          gtk_accessible_update_property (GTK_ACCESSIBLE (playing),
+                                          GTK_ACCESSIBLE_PROPERTY_LABEL, _("Being played"), -1);
+          adw_action_row_add_suffix (ADW_ACTION_ROW (row), playing);
           focus_row = row;
         }
 
@@ -178,6 +214,27 @@ static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpoin
 
       g_object_unref (level);
     }
+
+  /* Translators: in the Select Level dialog; %u are numbers of levels */
+  description = g_strdup_printf (ngettext ("%u of %u level finished.", "%u of %u levels finished.", n_levels),
+                                 n_finished, n_levels);
+  if (app->state != GAME_STATE_NOT_RUNNING && !app->practice)
+    {
+      gchar *text = g_strconcat (description, " ",
+                                 _("A level chosen here is played for practice and earns no points. "
+                                   "The current game ends, and its score is kept."), NULL);
+      g_free (description);
+      description = text;
+    }
+  else
+    {
+      gchar *text = g_strconcat (description, " ",
+                                 _("A level chosen here is played for practice and earns no points."), NULL);
+      g_free (description);
+      description = text;
+    }
+  adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group), description);
+  g_free (description);
 
   toolbar = adw_toolbar_view_new ();
   adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (toolbar), adw_header_bar_new ());
@@ -397,6 +454,8 @@ static void controller_handle_action (GameAction action)
 	      case GAME_ACTION_FINISHED:
 	        {
 	          guint points = calculate_score ();
+
+	          mark_level_finished (app->level);
 
 	          if (level_manager_is_last_level (app->lm, app->level))
 	            {
