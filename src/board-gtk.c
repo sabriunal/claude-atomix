@@ -226,12 +226,11 @@ void move_item (GtkWidget *item, ItemDirection direc)
 
   /* move the item, if the new position is different */
   if (src_row != dest_row || src_col != dest_col) {
-    if (!undo_exists()) {
-      app->state = GAME_STATE_RUNNING;
-      update_menu_item_state ();
-    }
-
     undo_push_move (item, src_row, src_col, dest_row, dest_col);
+
+    /* undo is possible now, and redo is not */
+    app->state = GAME_STATE_RUNNING;
+    update_menu_item_state ();
 
     playfield_swap_tiles (board_sce, src_row, src_col, dest_row, dest_col);
 
@@ -796,6 +795,40 @@ gboolean board_gtk_undo_move (void)
 
   selector_data->sel_item = move->item;
   start_item_anim (move->item, x_dest, y_dest, move->src_row, move->src_col);
+  g_free (move);
+
+  return TRUE;
+}
+
+/* makes the last undone move again */
+gboolean board_gtk_redo_move (void)
+{
+  UndoMove *move;
+  gint x_dest, y_dest;
+
+  g_return_val_if_fail (board_theme != NULL, FALSE);
+
+  if (anim_data->tick_id != 0)
+    return FALSE;
+
+  move = redo_pop_move ();
+  if (move == NULL)
+    return FALSE;
+
+  playfield_swap_tiles (board_sce,
+                        move->src_row, move->src_col,
+                        move->dest_row, move->dest_col);
+
+  if (selector_data->selected) {
+    selector_hide (selector_data);
+    selector_move_to (selector_data, move->dest_row, move->dest_col);
+  }
+
+  convert_to_canvas (board_theme, board_env, move->src_row,
+                     move->src_col, &x_dest, &y_dest);
+
+  selector_data->sel_item = move->item;
+  start_item_anim (move->item, x_dest, y_dest, move->dest_row, move->dest_col);
   g_free (move);
 
   return TRUE;

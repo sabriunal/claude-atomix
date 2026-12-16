@@ -27,7 +27,7 @@ separately from the upstream repository.
   a notification tells the time and the points when a level is finished
 - Any level can be chosen from the level list and played for practice;
   practice games earn no points
-- Keyboard and mouse controls, undo, pause and a scores dialog
+- Keyboard and mouse controls, undo and redo, pause and a scores dialog
 
 ## Playing
 
@@ -41,6 +41,7 @@ the molecule shown on the right to finish the level.
 | Ctrl+P | Pause or continue |
 | Ctrl+L | Select a level |
 | Ctrl+Z | Undo a move |
+| Ctrl+Shift+Z, Ctrl+Y | Redo an undone move |
 | F11 | Toggle fullscreen |
 | Escape | Release the selected atom |
 

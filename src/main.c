@@ -208,6 +208,13 @@ static void verb_GameUndo_cb (GSimpleAction *action, GVariant *variant, gpointer
   controller_handle_action (GAME_ACTION_UNDO);
 }
 
+static void verb_GameRedo_cb (GSimpleAction *action, GVariant *variant, gpointer data)
+{
+  /* undone moves can be made again while the level is played */
+  if (app->state == GAME_STATE_RUNNING || app->state == GAME_STATE_RUNNING_UNMOVED)
+    board_gtk_redo_move ();
+}
+
 static void verb_Fullscreen_cb (GSimpleAction *action, GVariant *state, gpointer data)
 {
   if (g_variant_get_boolean (state))
@@ -382,6 +389,7 @@ static void controller_handle_action (GameAction action)
 	              level_cleanup_view ();
 	              set_next_level ();
 	              setup_level ();
+	              app->state = GAME_STATE_RUNNING_UNMOVED;
 	              save_progress ();
 	              show_level_finished (name, points);
 	              g_free (name);
@@ -394,6 +402,7 @@ static void controller_handle_action (GameAction action)
 
 	        level_cleanup_view ();
 	        setup_level ();
+	        app->state = GAME_STATE_RUNNING_UNMOVED;
 	        break;
 
 	      case GAME_ACTION_UNDO:
@@ -888,6 +897,7 @@ static const GActionEntry win_entries[] =
     { "LevelSelect", verb_LevelSelect_cb, NULL, NULL, NULL},
     { "LevelReset", verb_GameReset_cb, NULL, NULL, NULL},
     { "GameUndo", verb_GameUndo_cb, NULL, NULL, NULL},
+    { "GameRedo", verb_GameRedo_cb, NULL, NULL, NULL},
     { "GamePause", verb_GamePause_cb, NULL, NULL, NULL},
     { "GameScores", verb_GameScores_cb, NULL, NULL, NULL},
     { "Fullscreen", NULL, NULL, "false", verb_Fullscreen_cb},
@@ -953,6 +963,12 @@ void update_menu_item_state (void)
       action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), cmd_list[i].cmd);
       g_simple_action_set_enabled (G_SIMPLE_ACTION (action), cmd_list[i].enabled);
     }
+
+  /* undone moves can be made again while the level is played */
+  action = g_action_map_lookup_action (G_ACTION_MAP (app->mainwin), "GameRedo");
+  g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
+                               (app->state == GAME_STATE_RUNNING ||
+                                app->state == GAME_STATE_RUNNING_UNMOVED) && redo_exists ());
 
   /* a saved game can be continued while no game is played */
   {
@@ -1066,6 +1082,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
   const char *pause_game_accels[] = { "<Control>p", NULL };
   const char *select_level_accels[] = { "<Control>l", NULL };
   const char *undo_move_accels[] = { "<Control>z", NULL };
+  const char *redo_move_accels[] = { "<Control><Shift>z", "<Control>y", NULL };
   const char *quit_accels[] = { "<Control>q", NULL };
   const char *about_accels[] = { "<Shift>F1", NULL };
   const char *fullscreen_accels[] = { "F11", NULL };
@@ -1079,6 +1096,7 @@ app_startup (GApplication *app_instance, gpointer user_data)
   gtk_application_set_accels_for_action (gtk_app, "win.GamePause", pause_game_accels);
   gtk_application_set_accels_for_action (gtk_app, "win.LevelSelect", select_level_accels);
   gtk_application_set_accels_for_action (gtk_app, "win.GameUndo", undo_move_accels);
+  gtk_application_set_accels_for_action (gtk_app, "win.GameRedo", redo_move_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameQuit", quit_accels);
   gtk_application_set_accels_for_action (gtk_app, "app.GameAbout", about_accels);
   gtk_application_set_accels_for_action (gtk_app, "win.Fullscreen", fullscreen_accels);

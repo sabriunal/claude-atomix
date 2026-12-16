@@ -22,6 +22,10 @@
         <attribute name="label" translatable="yes">Undo Move</attribute>
         <attribute name="action">win.GameUndo</attribute>
       </item>
+      <item>
+        <attribute name="label" translatable="yes">Redo Move</attribute>
+        <attribute name="action">win.GameRedo</attribute>
+      </item>
     </section>
     <section>
       <item>
@@ -73,6 +77,13 @@
                 <property name="icon-name">edit-undo-symbolic</property>
                 <property name="tooltip-text" translatable="yes">Undo Move</property>
                 <property name="action-name">win.GameUndo</property>
+              </object>
+            </child>
+            <child type="start">
+              <object class="GtkButton">
+                <property name="icon-name">edit-redo-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Redo Move</property>
+                <property name="action-name">win.GameRedo</property>
               </object>
             </child>
             <child type="start">

@@ -47,6 +47,8 @@ void board_gtk_show (void);
 
 gboolean board_gtk_undo_move (void);
 
+gboolean board_gtk_redo_move (void);
+
 void board_gtk_show_logo (gboolean visible);
 
 #endif /* _ATOMIX_BOARD_GTK_H_ */

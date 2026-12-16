@@ -37,6 +37,10 @@ void undo_push_move (gpointer item,
 
 UndoMove *undo_pop_move (void);
 
+gboolean redo_exists (void);
+
+UndoMove *redo_pop_move (void);
+
 void undo_clear (void);
 
 #endif /* _ATOMIX_UNDO_H_ */

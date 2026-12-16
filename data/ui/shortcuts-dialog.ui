@@ -34,6 +34,13 @@
             <property name="accelerator">&lt;Control&gt;z</property>
           </object>
         </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <!-- Translators: in the Keyboard Shortcuts dialog, section "Game" -->
+            <property name="title" translatable="yes" context="shortcut window">Redo move</property>
+            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;z &lt;Control&gt;y</property>
+          </object>
+        </child>
       </object>
     </child>
     <child>
