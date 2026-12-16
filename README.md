@@ -31,9 +31,10 @@ separately from the upstream repository.
 
 ## Playing
 
-Select an atom by clicking it, or move the cursor with the arrow keys and
-press Enter. Then click an arrow, or press an arrow key, to push it. Build
-the molecule shown on the right to finish the level.
+Select an atom by clicking it, or move the cursor with the arrow keys, or
+from atom to atom with Tab and Shift+Tab, and press Enter. Then click an
+arrow, or press an arrow key, to push it. Build the molecule shown on the
+right to finish the level.
 
 | Key | Action |
 | --- | --- |
@@ -43,6 +44,7 @@ the molecule shown on the right to finish the level.
 | Ctrl+Z | Undo a move |
 | Ctrl+Shift+Z, Ctrl+Y | Redo an undone move |
 | F11 | Toggle fullscreen |
+| Tab, Shift+Tab | Go to the next or the previous atom |
 | Escape | Release the selected atom |
 
 ## Building

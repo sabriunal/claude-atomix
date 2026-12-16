@@ -57,6 +57,13 @@
         <child>
           <object class="AdwShortcutsItem">
             <!-- Translators: in the Keyboard Shortcuts dialog, section "Play with keyboard" -->
+            <property name="title" translatable="yes" context="shortcut window">Go to the next or the previous atom</property>
+            <property name="accelerator">Tab &lt;Shift&gt;Tab</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <!-- Translators: in the Keyboard Shortcuts dialog, section "Play with keyboard" -->
             <property name="title" translatable="yes" context="shortcut window">Select or release an atom</property>
             <property name="accelerator">Return space</property>
           </object>

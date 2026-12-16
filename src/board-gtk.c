@@ -839,6 +839,65 @@ void board_gtk_show_logo (gboolean visible)
   gtk_widget_set_visible (level_items->logo, visible);
 }
 
+/* Finds the atom after the given position, or before it when step is -1,
+ * going through the board row by row and starting over at its end. */
+static gboolean find_next_atom (guint row, guint col, gint step,
+                                guint *atom_row, guint *atom_col)
+{
+  gint n_rows = playfield_get_n_rows (board_sce);
+  gint n_cols = playfield_get_n_cols (board_sce);
+  gint n_tiles = n_rows * n_cols;
+  gint start, i;
+
+  if (n_tiles == 0)
+    return FALSE;
+
+  start = (gint) row * n_cols + (gint) col;
+  if (start < 0 || start >= n_tiles)
+    start = step > 0 ? -1 : n_tiles;
+
+  for (i = 1; i <= n_tiles; i++)
+    {
+      gint index = ((start + step * i) % n_tiles + n_tiles) % n_tiles;
+      Tile *tile = playfield_get_tile (board_sce, index / n_cols, index % n_cols);
+      gboolean is_atom = tile != NULL && tile_get_tile_type (tile) == TILE_TYPE_ATOM;
+
+      g_clear_object (&tile);
+      if (is_atom)
+        {
+          *atom_row = index / n_cols;
+          *atom_col = index % n_cols;
+          return TRUE;
+        }
+    }
+
+  return FALSE;
+}
+
+/* Puts the cursor on the next or previous atom; a chosen atom stays
+ * chosen, so that the atom to move can be changed with one key. */
+static void select_next_atom (gint step)
+{
+  gboolean was_selected = selector_data->selected;
+  guint row, col;
+  GtkWidget *item;
+
+  if (!find_next_atom (selector_data->row, selector_data->col, step, &row, &col))
+    return;
+
+  selector_data->mouse_steering = FALSE;
+  if (was_selected)
+    selector_unselect (selector_data);
+
+  selector_move_to (selector_data, row, col);
+
+  item = get_item_by_row_col (row, col);
+  if (was_selected && item != NULL)
+    selector_select (selector_data, item);
+  else
+    selector_show (selector_data);
+}
+
 gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
                                      gpointer data)
 {
@@ -860,6 +919,9 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
     case GDK_KEY_Right:
     case GDK_KEY_Up:
     case GDK_KEY_Down:
+    case GDK_KEY_Tab:
+    case GDK_KEY_KP_Tab:
+    case GDK_KEY_ISO_Left_Tab:
       break;
     default:
       /* not a game key: let the window handle it */
@@ -899,6 +961,14 @@ gboolean board_gtk_handle_key_event (GObject * canvas, guint keyval,
       if (selector_data->selected)
         /* unselect item, show selector image */
         selector_unselect (selector_data);
+      break;
+    case GDK_KEY_Tab:
+    case GDK_KEY_KP_Tab:
+      select_next_atom (1);
+      break;
+    case GDK_KEY_ISO_Left_Tab:
+      /* Shift+Tab */
+      select_next_atom (-1);
       break;
     case GDK_KEY_Left:
       selector_data->mouse_steering = FALSE;
