@@ -66,7 +66,6 @@ void theme_get_selector_arrow_images (Theme * theme,
 
 void theme_get_tile_size (Theme * theme, gint * width, gint * height);
 gchar *theme_get_name (Theme * theme);
-gint theme_get_animstep (Theme * theme);
 
 gboolean theme_apply_decoration (Theme * theme, Tile * tile);
 

@@ -84,9 +84,6 @@ theme_parser_start_element (GMarkupParseContext  *context,
     theme_add_image (theme, src, alpha);
 
     g_free (src);
-  } else if (!g_strcmp0 (element_name, "animstep")) {
-    priv->animstep = atoi (get_attribute_value ("dist", attribute_names, 
-                                                    attribute_values));
   } else if (!g_strcmp0 (element_name, "bgcolor")) {
     /* handle background color */
     prop_value = get_attribute_value ("color", attribute_names, attribute_values);

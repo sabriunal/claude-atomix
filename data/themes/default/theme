@@ -1,7 +1,6 @@
 <?xml version="1.0"?>
 <theme name="default">
   <bgcolor_rgb red="139" green="139" blue="139"/>
-  <animstep dist="8"/>
 
   <icon src="floor.svg"/>
   <icon src="shadow-top.svg"           alpha="77"/>

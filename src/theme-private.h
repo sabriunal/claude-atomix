@@ -40,8 +40,6 @@ struct _ThemePrivate
 
   gint tile_width;		/* width of each tile */
   gint tile_height;		/* height of each tile */
-  gint animstep;		/* number of pixels to move a atom in one 
-				   animation step */
   GdkRGBA bg_color;		/* background color */
 
   GData *images;		/* key/data list for all the images */

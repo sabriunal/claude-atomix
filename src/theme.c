@@ -86,7 +86,6 @@ static void theme_init (Theme *theme)
   priv->path = NULL;
   priv->tile_width = 0;
   priv->tile_height = 0;
-  priv->animstep = 0;
   priv->bg_color.red = 0;
   priv->bg_color.green = 0;
   priv->bg_color.blue = 0;
@@ -141,13 +140,6 @@ gchar *theme_get_name (Theme *theme)
   g_return_val_if_fail (IS_THEME (theme), NULL);
 
   return theme->priv->name;
-}
-
-gint theme_get_animstep (Theme *theme)
-{
-  g_return_val_if_fail (IS_THEME (theme), 0);
-
-  return theme->priv->animstep;
 }
 
 static void destroy_theme_image (gpointer data)
