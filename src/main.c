@@ -100,6 +100,13 @@ static void verb_LevelSelect_cb (GSimpleAction *action, GVariant *variant, gpoin
 
   page = adw_preferences_page_new ();
   group = adw_preferences_group_new ();
+  if (app->state != GAME_STATE_NOT_RUNNING && !app->practice)
+    adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
+                                           _("A level chosen here is played for practice and earns no points. "
+                                             "The current game ends, and its score is kept."));
+  else
+    adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
+                                           _("A level chosen here is played for practice and earns no points."));
   adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
   n_levels = level_manager_get_n_levels (app->lm);
@@ -300,10 +307,16 @@ static void controller_handle_action (GameAction action)
 	          if (level_manager_is_last_level (app->lm, app->level))
 	            {
 	              guint final_score = app->score;
+	              gboolean practice = app->practice;
+	              gchar *name = g_strdup (_(level_get_name (app->level)));
 
 	              level_cleanup_view ();
 	              set_game_not_running_state ();
-	              view_congratulations (final_score);
+	              if (practice)
+	                show_level_finished (name, points);
+	              else
+	                view_congratulations (final_score);
+	              g_free (name);
 	            }
 	          else
 	            {
@@ -392,7 +405,7 @@ static void set_game_not_running_state (void)
   if (app->goal)
     g_object_unref (app->goal);
 
-  if (app->score > 0 && app->high_scores != NULL) {
+  if (app->score > 0 && !app->practice && app->high_scores != NULL) {
     games_scores_context_add_score (app->high_scores,
                                     app->score,
                                     app->current_category,
@@ -404,6 +417,7 @@ static void set_game_not_running_state (void)
   app->level = NULL;
   app->goal = NULL;
   app->score = 0;
+  app->practice = FALSE;
   app->state = GAME_STATE_NOT_RUNNING;
 }
 
@@ -470,9 +484,10 @@ static void setup_level (void)
   g_object_unref (sce_pf);
 }
 
-/* Starts the level at the given position of the level sequence. When no
- * game is running a new one is started; otherwise the current level is
- * replaced and the score collected so far is kept. */
+/* Starts a practice game at the given position of the level sequence.
+ * A practice game earns no points, so that choosing levels cannot be used
+ * to collect a high score. A scored game being played ends first, as with
+ * End Game, and its score is kept. */
 static void start_level (guint index)
 {
   Level *level;
@@ -485,10 +500,15 @@ static void start_level (guint index)
   if (level == NULL)
     return;
 
-  if (app->state == GAME_STATE_NOT_RUNNING)
-    app->score = 0;
-  else
-    level_cleanup_view ();
+  if (app->state != GAME_STATE_NOT_RUNNING)
+    {
+      level_cleanup_view ();
+      if (!app->practice)
+        set_game_not_running_state ();
+    }
+
+  app->score = 0;
+  app->practice = TRUE;
 
   g_clear_object (&app->level);
   g_clear_object (&app->goal);
@@ -577,6 +597,9 @@ static guint calculate_score (void)
   guint points = (guint) MAX (LEVEL_TIME_LIMIT - seconds, 0);
 
   app->last_level_seconds = seconds;
+  if (app->practice)
+    return 0;
+
   app->score += points;
 
   return points;
@@ -591,11 +614,16 @@ static void show_level_finished (const gchar *level_name, guint points)
   AdwToast *toast;
 
   time = g_strdup_printf ("%d:%02d", seconds / 60, seconds % 60);
-  /* Translators: shown when a level is finished: the molecule's name, the
-   * time it took (minutes:seconds) and the points earned */
-  title = g_strdup_printf (ngettext ("%s built in %s: %u point",
-                                     "%s built in %s: %u points", points),
-                           level_name, time, points);
+  if (app->practice)
+    /* Translators: shown when a practice level is finished: the molecule's
+     * name and the time it took (minutes:seconds) */
+    title = g_strdup_printf (_("%s built in %s"), level_name, time);
+  else
+    /* Translators: shown when a level is finished: the molecule's name, the
+     * time it took (minutes:seconds) and the points earned */
+    title = g_strdup_printf (ngettext ("%s built in %s: %u point",
+                                       "%s built in %s: %u points", points),
+                             level_name, time, points);
 
   toast = adw_toast_new (title);
   adw_toast_set_timeout (toast, 3);
@@ -654,8 +682,15 @@ static void update_statistics (void)
 			    level_get_formula (app->level));
 
       /* set score */
-      g_snprintf (str_buffer, 10, "%i", app->score);
-      gtk_label_set_text (GTK_LABEL (app->lb_score), str_buffer);
+      if (app->practice)
+        /* Translators: shown as the score of a practice game, which earns
+         * no points */
+        gtk_label_set_text (GTK_LABEL (app->lb_score), _("Practice"));
+      else
+        {
+          g_snprintf (str_buffer, 10, "%u", app->score);
+          gtk_label_set_text (GTK_LABEL (app->lb_score), str_buffer);
+        }
 
       /* show clock */
       gtk_widget_set_visible (GTK_WIDGET (app->clock), TRUE);

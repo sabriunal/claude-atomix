@@ -62,6 +62,7 @@ typedef struct
   Goal *goal;
   gint level_no;
   guint score;
+  gboolean practice;		/* a game started from a chosen level: not scored */
   gint last_level_seconds;
 
   GamesScoresContext *high_scores;
