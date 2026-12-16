@@ -103,6 +103,8 @@ static void level_manager_finalize (GObject *object)
   g_list_free_full (tm->priv->level_seq, g_free);
   g_free (tm->priv);
   tm->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 LevelManager *level_manager_new (void)
@@ -252,12 +254,12 @@ static void search_level_in_dir (LevelManager *lm, gchar *dir_path)
 
 	      filename = g_build_filename (dir_path, dent->d_name, NULL);
 	      levelname = lookup_level_name (filename);
-	      add_level (lm, levelname, filename);
+	      if (levelname != NULL)
+	        add_level (lm, levelname, filename);
 	      g_free (filename);
 	      g_free (levelname);
 	    }
 	}
-      g_free (dent);
       closedir (dir);
     }
 }
@@ -411,7 +413,11 @@ static gchar *lookup_level_name (gchar *filename)
   g_return_val_if_fail (g_file_test (filename, G_FILE_TEST_EXISTS), NULL);
 
   level = load_level (filename);
-  name = level_get_name (level);
+  if (level == NULL)
+    return NULL;
+
+  name = g_strdup (level_get_name (level));
+  g_object_unref (level);
 
   return name;
 }
@@ -445,6 +451,7 @@ static Level *load_level (gchar *filename)
     g_markup_parse_context_unref (parse_context);
     g_free (level_contents);
   }
+  g_object_unref (level_file);
 
   return level;
 

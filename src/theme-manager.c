@@ -192,6 +192,8 @@ static void theme_manager_finalize (GObject *object)
 
   g_free (tm->priv);
   tm->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 ThemeManager *theme_manager_new (void)

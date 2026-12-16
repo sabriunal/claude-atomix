@@ -121,6 +121,8 @@ static void playfield_finalize (GObject *object)
 
   g_free (pf->priv);
   pf->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 PlayField *playfield_new (void)

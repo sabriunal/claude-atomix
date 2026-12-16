@@ -94,6 +94,8 @@ static void tile_finalize (GObject *object)
   g_slist_free (tile->priv->sub_id_list[TILE_SUB_UNDERLAY]);
   g_free (tile->priv);
   tile->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 Tile *tile_new (TileType type)

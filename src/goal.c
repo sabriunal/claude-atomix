@@ -123,6 +123,8 @@ static void goal_finalize (GObject *object)
 
   g_free (goal->priv);
   goal->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 static int find_tile (gconstpointer p1, gconstpointer p2)

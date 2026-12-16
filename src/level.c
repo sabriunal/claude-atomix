@@ -116,6 +116,8 @@ static void level_finalize (GObject *object)
 
   g_free (level->priv);
   level->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 Level *level_new (void)

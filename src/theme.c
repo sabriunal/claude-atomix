@@ -119,6 +119,8 @@ static void theme_finalize (GObject *object)
 
   g_free (theme->priv);
   theme->priv = NULL;
+
+  parent_class->finalize (object);
 }
 
 Theme *theme_new (void)
