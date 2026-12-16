@@ -11,5 +11,20 @@
       <summary>Score of the saved game</summary>
       <description>The score collected in the saved game before its current level.</description>
     </key>
+    <key name="window-width" type="i">
+      <default>1000</default>
+      <summary>Window width</summary>
+      <description>The width of the main window when it is neither maximized nor fullscreen.</description>
+    </key>
+    <key name="window-height" type="i">
+      <default>760</default>
+      <summary>Window height</summary>
+      <description>The height of the main window when it is neither maximized nor fullscreen.</description>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Window maximized</summary>
+      <description>Whether the main window is maximized.</description>
+    </key>
   </schema>
 </schemalist>

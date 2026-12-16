@@ -316,8 +316,36 @@ static void verb_HelpAbout_cb (GSimpleAction *action, GVariant *variant, gpointe
   adw_dialog_present (about, app->mainwin);
 }
 
+/* the window opens next time with the size it has now */
+static void save_window_state (GtkWindow *window)
+{
+  gint width, height;
+
+  /* the default size is the size the window has when it is neither
+   * maximized nor fullscreen */
+  gtk_window_get_default_size (window, &width, &height);
+  if (width > 0 && height > 0)
+    {
+      g_settings_set_int (app->settings, "window-width", width);
+      g_settings_set_int (app->settings, "window-height", height);
+    }
+  g_settings_set_boolean (app->settings, "window-maximized",
+                          gtk_window_is_maximized (window));
+}
+
+static void restore_window_state (GtkWindow *window)
+{
+  gtk_window_set_default_size (window,
+                               g_settings_get_int (app->settings, "window-width"),
+                               g_settings_get_int (app->settings, "window-height"));
+  if (g_settings_get_boolean (app->settings, "window-maximized"))
+    gtk_window_maximize (window);
+}
+
 static gboolean on_close_request (GtkWindow *window, gpointer user_data)
 {
+  save_window_state (window);
+
   /* a scored game is not ended: it can be continued next time */
   if (app->state != GAME_STATE_NOT_RUNNING && !app->practice)
     save_progress ();
@@ -1052,6 +1080,7 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->pause_button = GTK_WIDGET (gtk_builder_get_object (builder, "pause_button"));
   app->continue_button = GTK_WIDGET (gtk_builder_get_object (builder, "continue_button"));
   app->settings = g_settings_new (APP_ID);
+  restore_window_state (GTK_WINDOW (app->mainwin));
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
   app->toast_overlay = ADW_TOAST_OVERLAY (gtk_builder_get_object (builder, "toast_overlay"));
   app->toolbar_view = ADW_TOOLBAR_VIEW (gtk_builder_get_object (builder, "toolbar_view"));
