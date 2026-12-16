@@ -58,6 +58,7 @@ static void level_cleanup_view (void);
 static void atomix_exit (void);
 static void game_init (void);
 static void game_level_finished (void);
+static void wait_for_scores (void);
 static void update_statistics (void);
 static void view_congratulations (guint final_score);
 static guint calculate_score (void);
@@ -351,6 +352,7 @@ static gboolean on_close_request (GtkWindow *window, gpointer user_data)
     save_progress ();
 
   atomix_exit ();
+  wait_for_scores ();
   return FALSE;
 }
 
@@ -471,6 +473,53 @@ static void controller_handle_action (GameAction action)
   gtk_widget_grab_focus (GTK_WIDGET (app->fi_matrix));
 }
 
+/* how long the application waits for the scores to be written when it
+ * closes, so that it does not hang if writing never ends */
+#define SCORE_WRITE_TIMEOUT 5	/* seconds */
+
+/* The application keeps running, even without a window, while a score is
+ * written: otherwise closing it right after a game would lose the score. */
+static void hold_for_score (void)
+{
+  app->pending_scores++;
+  g_application_hold (app->app_instance);
+}
+
+static void release_for_scores (guint n_scores)
+{
+  n_scores = MIN (n_scores, app->pending_scores);
+  app->pending_scores -= n_scores;
+
+  for (; n_scores > 0; n_scores--)
+    g_application_release (app->app_instance);
+
+  if (app->pending_scores == 0 && app->score_timeout_id != 0)
+    {
+      g_source_remove (app->score_timeout_id);
+      app->score_timeout_id = 0;
+    }
+}
+
+static gboolean on_score_write_timeout (gpointer data)
+{
+  app->score_timeout_id = 0;
+
+  g_warning ("Writing the scores did not finish in %d seconds; quitting without them",
+             SCORE_WRITE_TIMEOUT);
+  release_for_scores (app->pending_scores);
+
+  return G_SOURCE_REMOVE;
+}
+
+/* called when the window closes: from now on, the scores have a limited
+ * time to be written */
+static void wait_for_scores (void)
+{
+  if (app->pending_scores > 0 && app->score_timeout_id == 0)
+    app->score_timeout_id = g_timeout_add_seconds (SCORE_WRITE_TIMEOUT,
+                                                   on_score_write_timeout, NULL);
+}
+
 static void
 add_score_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
 {
@@ -482,6 +531,8 @@ add_score_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
     g_warning ("Failed to add score: %s", error->message);
     g_error_free (error);
   }
+
+  release_for_scores (1);
 }
 
 /* ===============================================================
@@ -546,6 +597,7 @@ static void set_game_not_running_state (void)
     }
 
   if (app->score > 0 && !app->practice && app->high_scores != NULL) {
+    hold_for_score ();
     games_scores_context_add_score (app->high_scores,
                                     app->score,
                                     app->current_category,

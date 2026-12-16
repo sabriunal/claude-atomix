@@ -72,6 +72,8 @@ typedef struct
   guint score;
   guint last_score;		/* score of the last scored game */
   gboolean has_last_score;
+  guint pending_scores;		/* scores being written */
+  guint score_timeout_id;
   GtkWidget *stats_stack;
   GtkWidget *idle_label;
   gboolean practice;		/* a game started from a chosen level: not scored */
