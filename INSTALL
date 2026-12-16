@@ -1,9 +1,16 @@
-Local steps for install and build
+Building and installing
+
+Atomix needs GTK ≥ 4.18, libadwaita ≥ 1.8, librsvg ≥ 2.52, libgee and
+Vala; libgnome-games-support is bundled as a subproject. The levels and
+the themes are built into the executable.
+
+With Meson
 * configure the build using `meson setup build`
 * run the build using `meson compile -C build` and `meson install -C build`
+* run the tests using `meson test -C build`
 * if a dependency is missing, install it and rerun the build
 * run the application using `build/src/claude-atomix`
 
-Local flatpak steps for install and build
-* build the flatpak using `flatpak run org.flatpak.Builder --install --user --force-clean build-dir io.github.sabriunal.claude-atomix.yaml`
+With Flatpak
+* build and install the flatpak using `flatpak run org.flatpak.Builder --install --user --force-clean build-dir io.github.sabriunal.claude-atomix.yaml`
 * run the flatpak application using `flatpak run io.github.sabriunal.claude-atomix`

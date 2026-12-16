@@ -1,6 +1,7 @@
-Guilherme de S. Pastore
-Email: gpastore@gnome.org
-Userid: gpastore
+This unofficial GTK 4 port is maintained by:
 
-Robert Roth
-Email: robert.roth.off@gmail.com
+Sabri Ünal
+https://github.com/sabriunal/claude-atomix
+
+The upstream GNOME Atomix project, which this port is not affiliated
+with, is maintained at https://gitlab.gnome.org/GNOME/atomix

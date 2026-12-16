@@ -4,13 +4,38 @@
 Unofficial GTK 4 port, with a new application ID
 (io.github.sabriunal.claude-atomix).
 
-- Port to GTK 4 and libadwaita (header bar with undo and pause buttons,
-  About, Shortcuts and alert dialogs)
-- Use libgnome-games-support 3, bundled as a subproject; add a Scores
-  menu entry and save the score when the window is closed during a game
-- Show a "Paused" label over the playfield while the game is paused
-- Load the user interface and logo from GResource
-- New scalable application icon
+Playing
+- Port to GTK 4 and libadwaita (header bar with New Game/End Game, undo,
+  redo and pause buttons; About, Shortcuts and alert dialogs)
+- The board grows with the window; fullscreen mode with F11, in which the
+  header bar shows when the pointer reaches the top
+- Sharp SVG tiles and logo, and a new scalable application icon
+- Dark and high contrast themes that follow the system style
+- A level list replaces Skip Level: any level can be played for practice,
+  without points, and the list marks the levels finished once
+- Every level adds one point for each second left of its five minutes;
+  the clock warns when the time is up, and a notification tells the time
+  and the points when a level is finished
+- The game in progress is saved and continues where it was left: the
+  level, its moves and the time spent
+- Undone moves can be made again (Ctrl+Shift+Z, Ctrl+Y)
+- Tab and Shift+Tab go from atom to atom; the arrows show at once when
+  an atom is chosen with the keyboard
+- Faster and smoother atom movement, and a celebration when the molecule
+  is built; both follow the system setting to reduce animations
+- The window size is remembered, and the statistics tell what can be
+  done while no game is played
+- Ctrl+Q quits also while a dialog is open; the scores are written
+  before quitting, for at most five seconds
+
+Under the hood
+- libgnome-games-support 3, bundled as a subproject, with a Scores dialog
+- The user interface, the logo, the levels and the themes are built into
+  the application as GResources
+- The application, its window, the game and the board are GObject
+  classes; the board is split into drawing, animation and selector parts
+- gdk-pixbuf is no longer used: theme images are drawn with cairo
+- Memory leaks in level loading and object finalization are fixed
 
 2023-03-17: Release version 44.0
 
