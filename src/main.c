@@ -339,8 +339,23 @@ static void on_menu_active_changed (GObject *button, GParamSpec *pspec, gpointer
 
 static void verb_GameExit_cb (GSimpleAction *action, GVariant *variant, gpointer data)
 {
-  if (app != NULL)
-    gtk_window_close (GTK_WINDOW (app->mainwin));
+  AdwDialog *dialog;
+
+  if (app == NULL)
+    return;
+
+  /* closing the window would only close the dialog on top of it, like
+   * the scores shown at the end of a game: quitting closes both */
+  while ((dialog = adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (app->mainwin))) != NULL)
+    {
+      adw_dialog_force_close (dialog);
+
+      /* a dialog that does not close would make this loop endless */
+      if (adw_application_window_get_visible_dialog (ADW_APPLICATION_WINDOW (app->mainwin)) == dialog)
+        break;
+    }
+
+  gtk_window_close (GTK_WINDOW (app->mainwin));
 }
 
 static void verb_GameScores_cb (GSimpleAction *action, GVariant *variant, gpointer data)
