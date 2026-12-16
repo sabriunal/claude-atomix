@@ -224,6 +224,41 @@ static void on_fullscreened_changed (GObject *window, GParamSpec *pspec, gpointe
   gboolean fullscreened = gtk_window_is_fullscreen (GTK_WINDOW (window));
 
   g_simple_action_set_state (G_SIMPLE_ACTION (action), g_variant_new_boolean (fullscreened));
+
+  /* in fullscreen the header bar hides, and shows when the pointer
+   * reaches the top of the screen; the content keeps its size meanwhile */
+  adw_toolbar_view_set_extend_content_to_top_edge (app->toolbar_view, fullscreened);
+  /* over the content, the header bar needs a background of its own */
+  adw_toolbar_view_set_top_bar_style (app->toolbar_view,
+                                      fullscreened ? ADW_TOOLBAR_RAISED : ADW_TOOLBAR_FLAT);
+  adw_toolbar_view_set_reveal_top_bars (app->toolbar_view, !fullscreened);
+}
+
+/* the height at the top of the screen that shows the header bar */
+#define HEADER_REVEAL_HEIGHT 6
+
+static void on_pointer_motion (GtkEventControllerMotion *controller,
+                               gdouble x, gdouble y, gpointer data)
+{
+  gboolean revealed;
+
+  if (!gtk_window_is_fullscreen (GTK_WINDOW (app->mainwin)))
+    return;
+
+  revealed = adw_toolbar_view_get_reveal_top_bars (app->toolbar_view);
+
+  if (!revealed && y <= HEADER_REVEAL_HEIGHT)
+    adw_toolbar_view_set_reveal_top_bars (app->toolbar_view, TRUE);
+  else if (revealed && y > gtk_widget_get_height (app->headerbar) &&
+           !gtk_menu_button_get_active (GTK_MENU_BUTTON (app->menu_button)))
+    adw_toolbar_view_set_reveal_top_bars (app->toolbar_view, FALSE);
+}
+
+/* the main menu needs the header bar, for example when it is opened with F10 */
+static void on_menu_active_changed (GObject *button, GParamSpec *pspec, gpointer data)
+{
+  if (gtk_menu_button_get_active (GTK_MENU_BUTTON (button)))
+    adw_toolbar_view_set_reveal_top_bars (app->toolbar_view, TRUE);
 }
 
 static void verb_GameExit_cb (GSimpleAction *action, GVariant *variant, gpointer data)
@@ -987,6 +1022,9 @@ static AtomixApp *create_gui (GApplication *app_instance)
   app->settings = g_settings_new (APP_ID);
   app->paused_label = GTK_WIDGET (gtk_builder_get_object (builder, "paused_label"));
   app->toast_overlay = ADW_TOAST_OVERLAY (gtk_builder_get_object (builder, "toast_overlay"));
+  app->toolbar_view = ADW_TOOLBAR_VIEW (gtk_builder_get_object (builder, "toolbar_view"));
+  app->headerbar = GTK_WIDGET (gtk_builder_get_object (builder, "headerbar"));
+  app->menu_button = GTK_WIDGET (gtk_builder_get_object (builder, "primary-menu-button"));
 
   stats_grid = GTK_WIDGET (gtk_builder_get_object (builder, "stats_grid"));
   time_label = GTK_WIDGET (gtk_builder_get_object (builder, "time_label"));
@@ -1040,6 +1078,15 @@ app_activate (GApplication *app_instance, gpointer user_data)
                                      G_N_ELEMENTS (win_entries), app_instance);
     g_signal_connect (app->mainwin, "notify::fullscreened",
                       G_CALLBACK (on_fullscreened_changed), NULL);
+    {
+      GtkEventController *motion = gtk_event_controller_motion_new ();
+
+      gtk_event_controller_set_propagation_phase (motion, GTK_PHASE_CAPTURE);
+      g_signal_connect (motion, "motion", G_CALLBACK (on_pointer_motion), NULL);
+      gtk_widget_add_controller (app->mainwin, motion);
+    }
+    g_signal_connect (app->menu_button, "notify::active",
+                      G_CALLBACK (on_menu_active_changed), NULL);
 
     game_init ();
   }

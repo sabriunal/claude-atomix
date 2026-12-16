@@ -53,6 +53,9 @@ typedef struct
   GtkWidget *continue_button;
   GtkWidget *paused_label;
   AdwToastOverlay *toast_overlay;
+  AdwToolbarView *toolbar_view;
+  GtkWidget *headerbar;
+  GtkWidget *menu_button;
 
   LevelManager *lm;
   ThemeManager *tm;

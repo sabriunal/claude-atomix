@@ -49,7 +49,7 @@
     <property name="default-width">1000</property>
     <property name="default-height">760</property>
     <property name="content">
-      <object class="AdwToolbarView">
+      <object class="AdwToolbarView" id="toolbar_view">
         <child type="top">
           <object class="AdwHeaderBar" id="headerbar">
             <child type="start">
