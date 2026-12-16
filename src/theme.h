@@ -24,6 +24,10 @@
 #include <gdk/gdk.h>
 #include "tile.h"
 
+/* Tile images are rendered at this many times their logical size, so
+ * that they stay sharp when the board is shown scaled up. */
+#define THEME_RENDER_SCALE 4
+
 
 #define THEME_TYPE        (theme_get_type ())
 #define THEME(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), THEME_TYPE, Theme))

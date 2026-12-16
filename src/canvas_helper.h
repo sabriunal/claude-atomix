@@ -33,6 +33,10 @@ void convert_to_playfield (Theme * theme, PlayField * playfield, gint x, gint y,
 void convert_to_canvas (Theme * theme, PlayField * playfield, guint row, guint col,
 			gint * x, gint * y);
 
+GdkTexture *create_texture_from_pixbuf (GdkPixbuf *pixbuf);
+
+GtkWidget *create_picture_from_texture (GdkTexture *texture, gint size);
+
 GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf);
 
 #endif /* _ATOMIX_CANVAS_HELPER_H_ */

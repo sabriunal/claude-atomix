@@ -54,4 +54,6 @@ GQuark theme_add_image (Theme * theme, const gchar * src, gint alpha);
 
 void theme_add_image_decoration (Theme * theme, GQuark base, GQuark decor);
 
+GdkPixbuf *theme_load_image_file (const gchar * file, gint width, gint height);
+
 #endif /* _ATOMIX_THEME_PRIVATE_H_ */

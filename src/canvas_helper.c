@@ -53,10 +53,8 @@ void convert_to_canvas (Theme *theme, PlayField * playfield,guint row, guint col
   *y = (row + row_offset) * tile_height;
 }
 
-/* Creates a picture widget showing the pixbuf at its natural size */
-GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf)
+GdkTexture *create_texture_from_pixbuf (GdkPixbuf *pixbuf)
 {
-  GtkWidget *picture;
   GdkTexture *texture;
   GBytes *bytes;
   GdkMemoryFormat format;
@@ -72,8 +70,34 @@ GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf)
                                     gdk_pixbuf_get_rowstride (pixbuf));
   g_bytes_unref (bytes);
 
-  picture = gtk_picture_new_for_paintable (GDK_PAINTABLE (texture));
-  gtk_picture_set_can_shrink (GTK_PICTURE (picture), FALSE);
+  return texture;
+}
+
+/* Creates a widget showing the texture as a square of size x size; the
+ * texture may have a higher resolution, to stay sharp when scaled up. */
+GtkWidget *create_picture_from_texture (GdkTexture *texture, gint size)
+{
+  GtkWidget *image;
+
+  g_return_val_if_fail (GDK_IS_TEXTURE (texture), NULL);
+
+  image = gtk_image_new_from_paintable (GDK_PAINTABLE (texture));
+  gtk_image_set_pixel_size (GTK_IMAGE (image), size);
+
+  return image;
+}
+
+/* Creates a widget showing a theme image at its logical size */
+GtkWidget *create_picture_from_pixbuf (GdkPixbuf *pixbuf)
+{
+  GtkWidget *picture;
+  GdkTexture *texture;
+
+  g_return_val_if_fail (GDK_IS_PIXBUF (pixbuf), NULL);
+
+  texture = create_texture_from_pixbuf (pixbuf);
+  picture = create_picture_from_texture (texture,
+                                         gdk_pixbuf_get_width (pixbuf) / THEME_RENDER_SCALE);
   g_object_unref (texture);
 
   return picture;

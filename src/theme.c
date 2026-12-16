@@ -20,6 +20,10 @@
 #include "theme.h"
 #include "theme-private.h"
 
+#include <math.h>
+#include <cairo.h>
+#include <librsvg/rsvg.h>
+
 
 /*=================================================================
  
@@ -167,9 +171,119 @@ static void destroy_theme_image (gpointer data)
   g_free (ti);
 }
 
-static GdkPixbuf *get_theme_image_pixbuf (ThemeImage *ti)
+/* Copies a cairo image surface, whose pixels are premultiplied, into a
+ * new pixbuf. */
+static GdkPixbuf *pixbuf_from_surface (cairo_surface_t *surface)
 {
   GdkPixbuf *pixbuf;
+  gint width, height, x, y;
+  gint src_stride, dest_stride;
+  guchar *src, *dest;
+
+  cairo_surface_flush (surface);
+
+  width = cairo_image_surface_get_width (surface);
+  height = cairo_image_surface_get_height (surface);
+  src = cairo_image_surface_get_data (surface);
+  src_stride = cairo_image_surface_get_stride (surface);
+
+  pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, width, height);
+  dest = gdk_pixbuf_get_pixels (pixbuf);
+  dest_stride = gdk_pixbuf_get_rowstride (pixbuf);
+
+  for (y = 0; y < height; y++)
+    {
+      guint32 *s = (guint32 *) (src + y * src_stride);
+      guchar *d = dest + y * dest_stride;
+
+      for (x = 0; x < width; x++, d += 4)
+	{
+	  guint a = s[x] >> 24;
+
+	  d[3] = a;
+	  if (a == 0)
+	    {
+	      d[0] = d[1] = d[2] = 0;
+	      continue;
+	    }
+	  d[0] = (((s[x] >> 16) & 0xff) * 255 + a / 2) / a;
+	  d[1] = (((s[x] >> 8) & 0xff) * 255 + a / 2) / a;
+	  d[2] = ((s[x] & 0xff) * 255 + a / 2) / a;
+	}
+    }
+
+  return pixbuf;
+}
+
+/* Loads an image file at the given size; a size of 0 means the image's
+ * own size. SVG images are rendered at that size, others are scaled. */
+GdkPixbuf *theme_load_image_file (const gchar *file, gint width, gint height)
+{
+  RsvgHandle *handle;
+  RsvgRectangle viewport;
+  cairo_surface_t *surface;
+  cairo_t *cr;
+  GdkPixbuf *pixbuf = NULL;
+  GError *error = NULL;
+  gdouble w, h;
+
+  g_return_val_if_fail (file != NULL, NULL);
+
+  if (!g_str_has_suffix (file, ".svg"))
+    {
+      if (width > 0 && height > 0)
+	pixbuf = gdk_pixbuf_new_from_file_at_scale (file, width, height, FALSE, &error);
+      else
+	pixbuf = gdk_pixbuf_new_from_file (file, &error);
+    }
+  else
+    {
+      handle = rsvg_handle_new_from_file (file, &error);
+      if (handle == NULL)
+	goto out;
+
+      if (width <= 0 || height <= 0)
+	{
+	  if (!rsvg_handle_get_intrinsic_size_in_pixels (handle, &w, &h))
+	    {
+	      g_set_error (&error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+			   "image has no size of its own");
+	      g_object_unref (handle);
+	      goto out;
+	    }
+	  width = (gint) ceil (w);
+	  height = (gint) ceil (h);
+	}
+
+      surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
+      cr = cairo_create (surface);
+      viewport.x = 0;
+      viewport.y = 0;
+      viewport.width = width;
+      viewport.height = height;
+
+      if (rsvg_handle_render_document (handle, cr, &viewport, &error))
+	pixbuf = pixbuf_from_surface (surface);
+
+      cairo_destroy (cr);
+      cairo_surface_destroy (surface);
+      g_object_unref (handle);
+    }
+
+out:
+  if (error != NULL)
+    {
+      g_warning ("Couldn’t load image %s: %s", file, error->message);
+      g_error_free (error);
+    }
+
+  return pixbuf;
+}
+
+static GdkPixbuf *get_theme_image_pixbuf (Theme *theme, ThemeImage *ti)
+{
+  GdkPixbuf *pixbuf;
+  gint tw, th;
 
   if (ti == NULL)
     return NULL;
@@ -179,7 +293,10 @@ static GdkPixbuf *get_theme_image_pixbuf (ThemeImage *ti)
 
   if (ti->image == NULL)
     {
-      ti->image = gdk_pixbuf_new_from_file (ti->file, NULL);
+      theme_get_tile_size (theme, &tw, &th);
+      ti->image = theme_load_image_file (ti->file,
+                                         tw * THEME_RENDER_SCALE,
+                                         th * THEME_RENDER_SCALE);
       if (ti->image == NULL)
 	ti->loading_failed = TRUE;
       else if (ti->alpha < 255)
@@ -228,7 +345,7 @@ static GdkPixbuf *create_sub_images (Theme *theme, Tile *tile,
       if (ti == NULL)
 	continue;
 
-      pb = get_theme_image_pixbuf (ti);
+      pb = get_theme_image_pixbuf (theme, ti);
       if (pb == NULL)
 	{
 #ifdef DEBUG
@@ -304,11 +421,12 @@ GdkPixbuf *theme_get_tile_image (Theme *theme, Tile *tile)
   overlay_pb = create_sub_images (theme, tile, TILE_SUB_OVERLAY);
 
   ti = g_datalist_id_get_data (&priv->images, image_id);
-  base_pb = get_theme_image_pixbuf (ti);
+  base_pb = get_theme_image_pixbuf (theme, ti);
   if (base_pb == NULL)
     {
       theme_get_tile_size (theme, &tw, &th);
-      base_pb = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, tw, th);
+      base_pb = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8,
+                                tw * THEME_RENDER_SCALE, th * THEME_RENDER_SCALE);
       gdk_pixbuf_fill (base_pb, 0);
     }
 
@@ -372,7 +490,7 @@ GdkPixbuf *theme_get_selector_image (Theme *theme)
 
   ti = g_datalist_id_get_data (&theme->priv->images, cursor_id);
 
-  return get_theme_image_pixbuf (ti);
+  return get_theme_image_pixbuf (theme, ti);
 }
 
 void theme_get_selector_arrow_images (Theme *theme, GdkPixbuf **arrows)
@@ -392,7 +510,7 @@ void theme_get_selector_arrow_images (Theme *theme, GdkPixbuf **arrows)
   for (i = 0; i < 4; i++)
     {
       ti = g_datalist_id_get_data (&theme->priv->images, arrow_id[i]);
-      arrows[i] = get_theme_image_pixbuf (ti);
+      arrows[i] = get_theme_image_pixbuf (theme, ti);
     }
 }
 
@@ -430,15 +548,9 @@ GQuark theme_add_image (Theme *theme, const gchar *src, gint alpha)
   ti->decorations = NULL;
 
   filename = g_path_get_basename (src);
-  suffix = g_strrstr (filename, ".png");
+  suffix = g_strrstr (filename, ".");
   if (suffix != NULL)
     *suffix = '\0';
-  else
-    {
-      suffix = g_strrstr (filename, ".gif");
-      if (suffix != NULL)
-	*suffix = '\0';
-    }
 
   ti->id = g_quark_from_string (filename);
 

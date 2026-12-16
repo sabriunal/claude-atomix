@@ -21,6 +21,7 @@
 
 #include "board-gtk.h"
 #include "main.h"
+#include "scaled-paintable.h"
 
 #define ANIM_TIMEOUT     8     /* time in milliseconds between 
                                two atom movements */
@@ -352,12 +353,17 @@ static void create_logo (void)
 {
   GtkWidget *logo_image;
   GtkWidget *tips_label;
+  GdkPaintable *logo_paintable;
 
   level_items->logo = gtk_box_new (GTK_ORIENTATION_VERTICAL, 24);
   gtk_widget_add_css_class (level_items->logo, "logo-overlay");
   gtk_widget_set_can_target (level_items->logo, FALSE);
 
-  logo_image = gtk_picture_new_for_resource (RESOURCE_PATH "/atomix-logo.png");
+  /* rendered at a higher resolution, as the board may be shown scaled up */
+  logo_paintable = atomix_scaled_paintable_new_for_svg_resource (RESOURCE_PATH "/atomix-logo.svg",
+                                                                 THEME_RENDER_SCALE);
+  logo_image = gtk_picture_new_for_paintable (logo_paintable);
+  g_clear_object (&logo_paintable);
   gtk_picture_set_can_shrink (GTK_PICTURE (logo_image), FALSE);
   gtk_widget_set_valign (logo_image, GTK_ALIGN_END);
   gtk_widget_set_vexpand (logo_image, TRUE);
@@ -385,6 +391,7 @@ static void create_background_floor (void)
   GQuark quark;
   int tile_width, tile_height;
   GdkPixbuf *pixbuf = NULL;
+  GdkTexture *texture;
   GtkWidget *item;
 
   quark = g_quark_from_static_string ("floor");
@@ -395,13 +402,17 @@ static void create_background_floor (void)
   pixbuf = theme_get_tile_image (board_theme, tile);
   g_object_unref (tile);
 
+  /* all the floor tiles share one texture */
+  texture = create_texture_from_pixbuf (pixbuf);
+
   for (row = 0; row < BGR_FLOOR_ROWS; row++)
     for (col = 0; col < BGR_FLOOR_COLS; col++) {
-      item = create_picture_from_pixbuf (pixbuf);
+      item = create_picture_from_texture (texture, tile_width);
       gtk_widget_set_can_target (item, FALSE);
       gtk_fixed_put (GTK_FIXED (board_canvas), item, col * tile_width, row * tile_height);
     }
 
+  g_object_unref (texture);
   g_object_unref (pixbuf);
 }
 

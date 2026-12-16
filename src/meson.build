@@ -7,6 +7,7 @@ app_sources = [
     'goal-view.c', 'goal-view.h',
     'clock.c', 'clock.h',
     'scale-bin.c', 'scale-bin.h',
+    'scaled-paintable.c', 'scaled-paintable.h',
     resources,
 ]
 
@@ -33,6 +34,7 @@ app_dependencies = [
     glib_dep,
     gee_dep,
     gdk_pixbuf_dep,
+    rsvg_dep,
     libgnome_games_support_dep,
     libm_dep,
 ]

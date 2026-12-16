@@ -73,7 +73,7 @@ theme_parser_start_element (GMarkupParseContext  *context,
       alpha = CLAMP (atoi (prop_value), 0, 255);
 
     if (theme->priv->tile_width == 0) {
-      pixbuf = gdk_pixbuf_new_from_file (src, NULL);
+      pixbuf = theme_load_image_file (src, 0, 0);
       if (pixbuf != NULL) {
         theme->priv->tile_width = gdk_pixbuf_get_width (pixbuf);
         theme->priv->tile_height = gdk_pixbuf_get_height (pixbuf);

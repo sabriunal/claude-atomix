@@ -20,6 +20,8 @@
 #include "goal-view.h"
 #include "canvas_helper.h"
 
+#include <math.h>
+
 static GtkFixed *goal_fixed;
 static Theme *goal_theme;
 static GSList *goal_items = NULL;
@@ -114,21 +116,18 @@ void goal_view_clear (void)
 static GtkWidget *create_small_item (gdouble x, gdouble y, Tile *tile)
 {
   GdkPixbuf *pixbuf = NULL;
-  GdkPixbuf *small_pb = NULL;
+  GdkTexture *texture;
   GtkWidget *item = NULL;
+  gint tile_width, tile_height;
 
   g_return_val_if_fail (IS_TILE (tile), NULL);
 
+  theme_get_tile_size (goal_theme, &tile_width, &tile_height);
   pixbuf = theme_get_tile_image (goal_theme, tile);
 
-  small_pb = gdk_pixbuf_scale_simple (pixbuf,
-				      gdk_pixbuf_get_width (pixbuf) *
-				      SCALE_FACTOR,
-				      gdk_pixbuf_get_height (pixbuf) *
-				      SCALE_FACTOR, GDK_INTERP_BILINEAR);
-
-  item = create_picture_from_pixbuf (small_pb);
-  g_object_unref (small_pb);
+  texture = create_texture_from_pixbuf (pixbuf);
+  item = create_picture_from_texture (texture, (gint) round (tile_width * SCALE_FACTOR));
+  g_object_unref (texture);
   goal_items = g_slist_prepend (goal_items, item);
   gtk_fixed_put (goal_fixed, item, x, y);
 
