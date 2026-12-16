@@ -23,8 +23,12 @@
 #include "main.h"
 #include "scaled-paintable.h"
 
-#define ANIM_SPEED       30    /* speed of a moving atom, in tiles
-                                  per second */
+/* how long an atom takes to slide: a fixed part plus a part for each
+ * tile it passes, so that even a short move gets enough frames to look
+ * smooth, and long moves do not drag on */
+#define ANIM_BASE_TIME      80    /* milliseconds */
+#define ANIM_TIME_PER_TILE  22    /* milliseconds */
+#define ANIM_MAX_TIME      400    /* milliseconds */
 
 typedef struct
 {
@@ -252,6 +256,8 @@ static gboolean move_item_anim (GtkWidget     *widget,
 
   progress = (gdouble) (now - anim_data->start_time) / anim_data->duration;
   if (progress < 1.0) {
+    /* ease in and out, so the atom neither jumps off nor stops abruptly */
+    progress = (1.0 - cos (G_PI * progress)) / 2.0;
     gtk_fixed_move (GTK_FIXED (board_canvas), anim_data->item,
                     anim_data->start_x + (anim_data->end_x - anim_data->start_x) * progress,
                     anim_data->start_y + (anim_data->end_y - anim_data->start_y) * progress);
@@ -275,7 +281,7 @@ static gboolean move_item_anim (GtkWidget     *widget,
 static void start_item_anim (GtkWidget *item, gint start_x, gint start_y,
                              guint dest_row, guint dest_col)
 {
-  gint tw, th, distance;
+  gint tw, th, distance, tiles;
 
   theme_get_tile_size (board_theme, &tw, &th);
 
@@ -288,7 +294,8 @@ static void start_item_anim (GtkWidget *item, gint start_x, gint start_y,
                      &anim_data->end_x, &anim_data->end_y);
 
   distance = MAX (ABS (anim_data->end_x - start_x), ABS (anim_data->end_y - start_y));
-  anim_data->duration = MAX ((gint64) distance * G_USEC_PER_SEC / (tw * ANIM_SPEED), 1);
+  tiles = (distance + tw - 1) / tw;
+  anim_data->duration = MIN (ANIM_BASE_TIME + tiles * ANIM_TIME_PER_TILE, ANIM_MAX_TIME) * 1000;
   anim_data->start_time = 0;
 
   anim_data->tick_id = gtk_widget_add_tick_callback (GTK_WIDGET (board_canvas),
