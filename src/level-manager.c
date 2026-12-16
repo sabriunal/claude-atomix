@@ -18,14 +18,19 @@
  */
 
 
+#include "config.h"
+
 #include "level-manager.h"
 #include "level-private.h"
 #include "xml-util.h"
 
-static void search_level_in_dir (LevelManager *lm, gchar *dir_path);
-static gchar *lookup_level_name (gchar *filename);
-static void add_level (LevelManager *lm, gchar *levelname, gchar *filename);
-static Level *load_level (gchar *filename);
+/* where the levels that come with Atomix are */
+#define LEVEL_RESOURCE_URI "resource://" RESOURCE_PATH "/level"
+
+static void search_level_in_dir (LevelManager *lm, GFile *dir);
+static gchar *lookup_level_name (const gchar *uri);
+static void add_level (LevelManager *lm, gchar *levelname, const gchar *uri);
+static Level *load_level (const gchar *uri);
 
 static void level_manager_finalize (GObject *object);
 
@@ -110,39 +115,33 @@ static GMarkupParser sequence_parser =
   xml_parser_log_error
 };
 
-static void create_level_sequence (LevelManager *lm, gchar *file)
+static void create_level_sequence (LevelManager *lm, GFile *file)
 {
-  GFile *sequence_file;
-  gchar *sequence_contents;
+  g_autofree gchar *sequence_contents = NULL;
   gsize sequence_length;
+  g_autoptr (GError) error = NULL;
   GMarkupParseContext *parse_context;
 
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
 
-  if (!g_file_test (file, G_FILE_TEST_IS_REGULAR))  {
-    g_warning ("File not found: %s.", file);
-    return;
-  }
+  if (!g_file_load_contents (file, NULL, &sequence_contents, &sequence_length, NULL, &error))
+    {
+      g_warning ("Couldn’t read the level sequence: %s", error->message);
+      return;
+    }
 
-  sequence_file = g_file_new_for_path (file);
-  if (g_file_load_contents (sequence_file, NULL, &sequence_contents, &sequence_length, NULL, NULL)) {
-    parse_context = g_markup_parse_context_new (&sequence_parser,
-                                                G_MARKUP_TREAT_CDATA_AS_TEXT,
-                                                lm,
-                                                NULL);
-    g_markup_parse_context_parse (parse_context, sequence_contents, sequence_length, NULL);
-    g_markup_parse_context_unref (parse_context);
-    g_free (sequence_contents);
-  }
-
-  g_object_unref (sequence_file);
-
+  parse_context = g_markup_parse_context_new (&sequence_parser,
+                                              G_MARKUP_TREAT_CDATA_AS_TEXT,
+                                              lm,
+                                              NULL);
+  g_markup_parse_context_parse (parse_context, sequence_contents, sequence_length, NULL);
+  g_markup_parse_context_unref (parse_context);
 }
 
 void level_manager_init_levels (LevelManager *lm)
 {
-  gchar *dir_path;
-  gchar *sequence_file;
+  g_autoptr (GFile) resource_dir = g_file_new_for_uri (LEVEL_RESOURCE_URI);
+  g_autoptr (GFile) user_dir = NULL;
 
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
   g_return_if_fail (!lm->initialized);
@@ -151,10 +150,9 @@ void level_manager_init_levels (LevelManager *lm)
 
   if (g_list_length (lm->level_seq) == 0)
     {
-      sequence_file = g_build_filename (PKGDATADIR,
-					"level", "sequence", NULL);
+      g_autoptr (GFile) sequence_file = g_file_get_child (resource_dir, "sequence");
+
       create_level_sequence (lm, sequence_file);
-      g_free (sequence_file);
 
       if (g_list_length (lm->level_seq) == 0)
 	{
@@ -162,14 +160,11 @@ void level_manager_init_levels (LevelManager *lm)
 	}
     }
 
-  /* search for all levels */
-  dir_path = g_build_filename (g_get_home_dir (), ".atomix", "level", NULL);
-  search_level_in_dir (lm, dir_path);
-  g_free (dir_path);
-
-  dir_path = g_build_filename (PKGDATADIR, "level", NULL);
-  search_level_in_dir (lm, dir_path);
-  g_free (dir_path);
+  /* search for all levels: those of the user come first, and take the
+   * place of the levels of Atomix with the same name */
+  user_dir = g_file_new_build_filename (g_get_home_dir (), ".atomix", "level", NULL);
+  search_level_in_dir (lm, user_dir);
+  search_level_in_dir (lm, resource_dir);
 
   if (g_hash_table_size (lm->levels) == 0)
     g_warning ("No level found.");
@@ -193,59 +188,53 @@ gboolean level_manager_is_last_level (LevelManager *lm, Level *level)
 }
 
 /* adds the levels found in the directory, which need not exist */
-static void search_level_in_dir (LevelManager *lm, gchar *dir_path)
+static void search_level_in_dir (LevelManager *lm, GFile *dir)
 {
-  g_autoptr (GDir) dir = NULL;
-  const gchar *name;
+  g_autoptr (GFileEnumerator) children = NULL;
 
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
 
-  dir = g_dir_open (dir_path, 0, NULL);
-  if (dir == NULL)
+  children = g_file_enumerate_children (dir, G_FILE_ATTRIBUTE_STANDARD_NAME,
+                                        G_FILE_QUERY_INFO_NONE, NULL, NULL);
+  if (children == NULL)
     return;
 
-  /* the level sequence is kept in the same directory */
-  while ((name = g_dir_read_name (dir)) != NULL)
+  while (TRUE)
     {
-      g_autofree gchar *filename = NULL;
+      GFileInfo *info;
+      GFile *child;
+      g_autofree gchar *uri = NULL;
       g_autofree gchar *levelname = NULL;
 
-      if (g_ascii_strcasecmp ("sequence", name) == 0)
+      if (!g_file_enumerator_iterate (children, &info, &child, NULL, NULL) || info == NULL)
+        break;
+
+      /* the level sequence is kept in the same directory */
+      if (g_ascii_strcasecmp ("sequence", g_file_info_get_name (info)) == 0)
         continue;
 
-      filename = g_build_filename (dir_path, name, NULL);
-      levelname = lookup_level_name (filename);
+      uri = g_file_get_uri (child);
+      levelname = lookup_level_name (uri);
       if (levelname != NULL)
-        add_level (lm, levelname, filename);
+        add_level (lm, levelname, uri);
     }
 }
 
-static void add_level (LevelManager *lm, gchar *levelname, gchar *filename)
+static void add_level (LevelManager *lm, gchar *levelname, const gchar *uri)
 {
-  gchar *search_result;
-
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
   g_return_if_fail (levelname != NULL);
-  g_return_if_fail (filename != NULL);
+  g_return_if_fail (uri != NULL);
 
-  /* don't add a theme twice */
-  search_result = g_hash_table_lookup (lm->levels, levelname);
-
-  if (search_result == NULL)
-    {
-      g_hash_table_insert (lm->levels,
-			   g_strdup (levelname), g_strdup (filename));
-
-#ifdef DEBUG
-      g_message ("Found level “%s” in: %s", levelname, filename);
-#endif
-    }
+  /* don't add a level twice */
+  if (g_hash_table_lookup (lm->levels, levelname) == NULL)
+    g_hash_table_insert (lm->levels, g_strdup (levelname), g_strdup (uri));
 }
 
 Level *level_manager_get_next_level (LevelManager *lm, Level *current_level)
 {
   gchar *levelname = NULL;
-  gchar *filename = NULL;
+  gchar *uri = NULL;
   Level *level = NULL;
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
@@ -274,9 +263,9 @@ Level *level_manager_get_next_level (LevelManager *lm, Level *current_level)
 
   if (levelname != NULL)
     {
-      filename = g_hash_table_lookup (lm->levels, levelname);
-      if (filename != NULL)
-	    level = load_level (filename);
+      uri = g_hash_table_lookup (lm->levels, levelname);
+      if (uri != NULL)
+        level = load_level (uri);
     }
 
   return level;
@@ -292,7 +281,7 @@ guint level_manager_get_n_levels (LevelManager *lm)
 Level *level_manager_get_level (LevelManager *lm, guint index)
 {
   const gchar *levelname;
-  gchar *filename;
+  const gchar *uri;
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
   g_return_val_if_fail (lm->initialized, NULL);
@@ -301,11 +290,11 @@ Level *level_manager_get_level (LevelManager *lm, guint index)
   if (levelname == NULL)
     return NULL;
 
-  filename = g_hash_table_lookup (lm->levels, levelname);
-  if (filename == NULL)
+  uri = g_hash_table_lookup (lm->levels, levelname);
+  if (uri == NULL)
     return NULL;
 
-  return load_level (filename);
+  return load_level (uri);
 }
 
 gint level_manager_get_level_index (LevelManager *lm, Level *level)
@@ -355,16 +344,14 @@ static GMarkupParser level_parser =
   xml_parser_log_error
 };
 
-static gchar *lookup_level_name (gchar *filename)
+static gchar *lookup_level_name (const gchar *uri)
 {
-
   gchar *name = NULL;
   Level *level = NULL;
 
-  g_return_val_if_fail (filename != NULL, NULL);
-  g_return_val_if_fail (g_file_test (filename, G_FILE_TEST_EXISTS), NULL);
+  g_return_val_if_fail (uri != NULL, NULL);
 
-  level = load_level (filename);
+  level = load_level (uri);
   if (level == NULL)
     return NULL;
 
@@ -374,36 +361,31 @@ static gchar *lookup_level_name (gchar *filename)
   return name;
 }
 
-static Level *load_level (gchar *filename)
+static Level *load_level (const gchar *uri)
 {
-  GFile *level_file;
-  gchar *level_contents;
+  g_autoptr (GFile) level_file = NULL;
+  g_autofree gchar *level_contents = NULL;
+  g_autoptr (GError) error = NULL;
   gsize level_length;
   GMarkupParseContext *parse_context;
-  Level *level = NULL;
+  Level *level;
 
-  g_return_val_if_fail (filename != NULL, NULL);
+  g_return_val_if_fail (uri != NULL, NULL);
 
-  if (!g_file_test (filename, G_FILE_TEST_IS_REGULAR))
+  level_file = g_file_new_for_uri (uri);
+  if (!g_file_load_contents (level_file, NULL, &level_contents, &level_length, NULL, &error))
     {
-      g_warning ("Level not found %s.", filename);
+      g_warning ("Couldn’t read the level %s: %s", uri, error->message);
       return NULL;
     }
 
-  // markup-based loading here
-  level_file = g_file_new_for_path (filename);
-  if (g_file_load_contents (level_file, NULL, &level_contents, &level_length, NULL, NULL)) {
-    level = level_new ();
-    parse_context = g_markup_parse_context_new (&level_parser,
-                                                G_MARKUP_TREAT_CDATA_AS_TEXT,
-                                                level,
-                                                NULL);
-    g_markup_parse_context_parse (parse_context, level_contents, level_length, NULL);
-    g_markup_parse_context_unref (parse_context);
-    g_free (level_contents);
-  }
-  g_object_unref (level_file);
+  level = level_new ();
+  parse_context = g_markup_parse_context_new (&level_parser,
+                                              G_MARKUP_TREAT_CDATA_AS_TEXT,
+                                              level,
+                                              NULL);
+  g_markup_parse_context_parse (parse_context, level_contents, level_length, NULL);
+  g_markup_parse_context_unref (parse_context);
 
   return level;
-
 }

@@ -6,9 +6,12 @@ install_data('icons' / app_id + '-symbolic.svg',
   install_dir: datadir / 'icons' / 'hicolor' / 'symbolic' / 'apps',
 )
 
-# Themes
-install_subdir('themes',
-  install_dir: pkgdatadir,
+# Themes, built into the application; the list of their files is
+# written by tools/generate-theme.py
+theme_resources = gnome.compile_resources('atomix-theme-resources',
+  'themes' / 'themes.gresource.xml',
+  source_dir: 'themes',
+  c_name: 'atomix_themes',
 )
 
 # Settings

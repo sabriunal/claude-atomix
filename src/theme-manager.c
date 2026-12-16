@@ -18,6 +18,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 
+#include "config.h"
+
 #include <glib.h>
 #include <stdlib.h>
 
@@ -25,11 +27,14 @@
 #include "theme-private.h"
 #include "xml-util.h"
 
-static void search_themes_in_dir (ThemeManager *tm, const gchar *dir_path);
-static void add_theme (ThemeManager *tm, gchar *themename, gchar *dirpath);
+/* where the themes that come with Atomix are */
+#define THEME_RESOURCE_URI "resource://" RESOURCE_PATH "/themes"
+
+static void search_themes_in_dir (ThemeManager *tm, GFile *dir);
+static void add_theme (ThemeManager *tm, gchar *themename, const gchar *dir_uri);
 static void add_theme_to_list (gchar *key, gpointer value, GList **list);
-static Theme *load_theme (gchar *theme_dir);
-static gchar *lookup_theme_name (gchar *theme_file);
+static Theme *load_theme (const gchar *theme_dir);
+static gchar *lookup_theme_name (const gchar *theme_dir);
 
 static void theme_manager_finalize (GObject *object);
 
@@ -40,6 +45,16 @@ struct _ThemeManager
   gboolean initialized;
   GHashTable *themes;
 };
+
+/* the URI of an image of the theme, from its path relative to the
+ * theme directory, which may lead to another theme like "../default" */
+static gchar *resolve_image (Theme *theme, const gchar *src)
+{
+  g_autoptr (GFile) dir = g_file_new_for_uri (theme->path);
+  g_autoptr (GFile) file = g_file_resolve_relative_path (dir, src != NULL ? src : "");
+
+  return g_file_get_uri (file);
+}
 
 static void
 theme_parser_start_element (GMarkupParseContext  *context,
@@ -60,9 +75,7 @@ theme_parser_start_element (GMarkupParseContext  *context,
     GdkPixbuf *pixbuf;
     gint alpha = 255;
 
-    src = g_build_filename (theme->path, 
-                            get_attribute_value ("src", attribute_names, attribute_values),
-                            NULL);
+    src = resolve_image (theme, get_attribute_value ("src", attribute_names, attribute_values));
 
     prop_value = get_attribute_value ("alpha", attribute_names, attribute_values);
 
@@ -100,9 +113,7 @@ theme_parser_start_element (GMarkupParseContext  *context,
     GQuark decor_id;
     gint alpha = 255;
 
-    src = g_build_filename (theme->path, 
-                            get_attribute_value ("src", attribute_names, attribute_values),
-                            NULL);
+    src = resolve_image (theme, get_attribute_value ("src", attribute_names, attribute_values));
 
     prop_value = get_attribute_value ("alpha", attribute_names, attribute_values);
     if (prop_value != NULL) {
@@ -169,18 +180,19 @@ ThemeManager *theme_manager_new (void)
 
 void theme_manager_init_themes (ThemeManager *tm)
 {
-  gchar *dir_path;
+  g_autoptr (GFile) user_dir = NULL;
+  g_autoptr (GFile) resource_dir = NULL;
 
   g_return_if_fail (IS_THEME_MANAGER (tm));
   g_return_if_fail (!tm->initialized);
 
-  dir_path = g_build_filename (g_get_home_dir (), ".atomix", "themes", NULL);
-  search_themes_in_dir (tm, dir_path);
-  g_free (dir_path);
+  /* the themes of the user come first, and take the place of the themes
+   * of Atomix with the same name */
+  user_dir = g_file_new_build_filename (g_get_home_dir (), ".atomix", "themes", NULL);
+  search_themes_in_dir (tm, user_dir);
 
-  dir_path = g_build_filename (PKGDATADIR, "themes", NULL);
-  search_themes_in_dir (tm, dir_path);
-  g_free (dir_path);
+  resource_dir = g_file_new_for_uri (THEME_RESOURCE_URI);
+  search_themes_in_dir (tm, resource_dir);
 
   if (g_hash_table_size (tm->themes) == 0)
     g_warning ("No themes found.");
@@ -190,51 +202,44 @@ void theme_manager_init_themes (ThemeManager *tm)
 
 /* adds the themes found in the directory: each one is a directory of
  * its own, with a file named "theme" in it */
-static void search_themes_in_dir (ThemeManager *tm, const gchar *dir_path)
+static void search_themes_in_dir (ThemeManager *tm, GFile *dir)
 {
-  g_autoptr (GDir) dir = NULL;
-  const gchar *name;
+  g_autoptr (GFileEnumerator) children = NULL;
 
-  dir = g_dir_open (dir_path, 0, NULL);
-  if (dir == NULL)
+  children = g_file_enumerate_children (dir, G_FILE_ATTRIBUTE_STANDARD_TYPE,
+                                        G_FILE_QUERY_INFO_NONE, NULL, NULL);
+  if (children == NULL)
     return;
 
-  while ((name = g_dir_read_name (dir)) != NULL)
+  while (TRUE)
     {
-      g_autofree gchar *subdirpath = g_build_filename (dir_path, name, NULL);
-      g_autofree gchar *filename = NULL;
+      GFileInfo *info;
+      GFile *child;
+      g_autofree gchar *uri = NULL;
       g_autofree gchar *themename = NULL;
 
-      if (!g_file_test (subdirpath, G_FILE_TEST_IS_DIR))
+      if (!g_file_enumerator_iterate (children, &info, &child, NULL, NULL) || info == NULL)
+        break;
+
+      if (g_file_info_get_file_type (info) != G_FILE_TYPE_DIRECTORY)
         continue;
 
-      filename = g_build_filename (subdirpath, "theme", NULL);
-      themename = lookup_theme_name (filename);
+      uri = g_file_get_uri (child);
+      themename = lookup_theme_name (uri);
       if (themename != NULL)
-        add_theme (tm, themename, subdirpath);
+        add_theme (tm, themename, uri);
     }
 }
 
-static void add_theme (ThemeManager *tm, gchar *themename, gchar *dirpath)
+static void add_theme (ThemeManager *tm, gchar *themename, const gchar *dir_uri)
 {
-  gchar *search_result;
-
   g_return_if_fail (IS_THEME_MANAGER (tm));
   g_return_if_fail (themename != NULL);
-  g_return_if_fail (dirpath != NULL);
+  g_return_if_fail (dir_uri != NULL);
 
   /* don't add a theme twice */
-  search_result = g_hash_table_lookup (tm->themes, themename);
-
-  if (search_result == NULL)
-    {
-      g_hash_table_insert (tm->themes,
-			   g_strdup (themename), g_strdup (dirpath));
-
-#ifdef DEBUG
-      g_message ("Found theme “%s” in: %s", themename, dirpath);
-#endif
-    }
+  if (g_hash_table_lookup (tm->themes, themename) == NULL)
+    g_hash_table_insert (tm->themes, g_strdup (themename), g_strdup (dir_uri));
 }
 
 GList *theme_manager_get_available_themes (ThemeManager *tm)
@@ -277,64 +282,52 @@ Theme *theme_manager_get_theme (ThemeManager *tm, const gchar *theme_name)
   return theme;
 }
 
-static Theme *load_theme (gchar *theme_dir)
+/* loads the theme in the directory with the given URI */
+static Theme *load_theme (const gchar *theme_dir)
 {
-  Theme *theme = NULL;
-  gchar *theme_file_path;
-  GFile *theme_file;
-  gchar *theme_contents;
+  g_autoptr (GFile) dir = NULL;
+  g_autoptr (GFile) theme_file = NULL;
+  g_autofree gchar *theme_contents = NULL;
+  g_autoptr (GError) error = NULL;
   gsize theme_length;
   GMarkupParseContext *parse_context;
+  Theme *theme;
 
   g_return_val_if_fail (theme_dir != NULL, NULL);
 
-  theme_file_path = g_build_filename (theme_dir, "theme", NULL);
+  dir = g_file_new_for_uri (theme_dir);
+  theme_file = g_file_get_child (dir, "theme");
 
-  if (!g_file_test (theme_file_path, G_FILE_TEST_IS_REGULAR))
+  if (!g_file_load_contents (theme_file, NULL, &theme_contents, &theme_length, NULL, &error))
     {
-      g_warning ("File not found: %s.", theme_file_path);
-      g_free (theme_file_path);
+      if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
+        g_warning ("Couldn’t read the theme in %s: %s", theme_dir, error->message);
       return NULL;
     }
 
-  theme_file = g_file_new_for_path (theme_file_path);
-  g_free (theme_file_path);
-
-  if (g_file_load_contents (theme_file, NULL, &theme_contents, &theme_length, NULL, NULL)) {
-    theme = theme_new ();
-    theme->path = g_strdup (theme_dir);
-    parse_context = g_markup_parse_context_new (&theme_parser,
-                                                G_MARKUP_TREAT_CDATA_AS_TEXT,
-                                                theme,
-                                                NULL);
-    g_markup_parse_context_parse (parse_context, theme_contents, theme_length, NULL);
-    g_markup_parse_context_unref (parse_context);
-    g_free (theme_contents);
-  }
-
-  g_object_unref (theme_file);
+  theme = theme_new ();
+  theme->path = g_strdup (theme_dir);
+  parse_context = g_markup_parse_context_new (&theme_parser,
+                                              G_MARKUP_TREAT_CDATA_AS_TEXT,
+                                              theme,
+                                              NULL);
+  g_markup_parse_context_parse (parse_context, theme_contents, theme_length, NULL);
+  g_markup_parse_context_unref (parse_context);
 
   return theme;
 }
 
-static gchar *lookup_theme_name (gchar *theme_file)
+/* the name of the theme in the directory with the given URI, or NULL */
+static gchar *lookup_theme_name (const gchar *theme_dir)
 {
-  gchar *name = NULL;
-  GFile *file;
-  GFile *folder;
-  Theme *theme = NULL;
-  gchar *theme_path = NULL;
+  Theme *theme = load_theme (theme_dir);
+  gchar *name;
 
-  file = g_file_new_for_path (theme_file);
-  folder = g_file_get_parent (file);
-  theme_path = g_file_get_path (folder);
-  theme = load_theme (theme_path);
+  if (theme == NULL)
+    return NULL;
 
-  name = theme_get_name (theme);
-
-  g_free (theme_path);
-  g_object_unref (file);
-  g_object_unref (folder);
+  name = g_strdup (theme_get_name (theme));
+  g_object_unref (theme);
 
   return name;
 }

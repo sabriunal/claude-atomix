@@ -1,5 +1,3 @@
-levelsdir = pkgdatadir / 'level'
-
 # Level files
 levels = [
           'aceticacid.atomix.xml',
@@ -24,19 +22,32 @@ levels = [
          ]
 
 # Translate level files
+merged_levels = []
 foreach level : levels
-  i18n.merge_file(
+  merged_levels += i18n.merge_file(
     input: level + '.in',
     output: level,
     type: 'xml',
     po_dir: podir,
-    install: true,
-    install_dir: levelsdir,
     data_dirs: itsdir,
   )
 endforeach
 
-# Level sequence file
-install_data('sequence',
-  install_dir: levelsdir,
+# The levels and their sequence are built into the application
+level_resource_xml = configuration_data()
+level_resource_files = ''
+foreach level : levels
+  level_resource_files += '    <file preprocess="xml-stripblanks">@0@</file>\n'.format(level)
+endforeach
+level_resource_xml.set('files', level_resource_files)
+
+level_resources = gnome.compile_resources('atomix-level-resources',
+  configure_file(
+    input: 'levels.gresource.xml.in',
+    output: 'levels.gresource.xml',
+    configuration: level_resource_xml,
+  ),
+  source_dir: [meson.current_build_dir(), meson.current_source_dir()],
+  dependencies: merged_levels,
+  c_name: 'atomix_levels',
 )

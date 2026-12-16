@@ -12,10 +12,11 @@ app_sources = [
     'scale-bin.c', 'scale-bin.h',
     'scaled-paintable.c', 'scaled-paintable.h',
     resources,
+    theme_resources,
+    level_resources,
 ]
 
 app_c_flags = [
-  '-DPKGDATADIR="@0@"'.format(pkgdatadir),
   '-DGNOMELOCALEDIR="@0@"'.format(localedir),
   '-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()),
 ]

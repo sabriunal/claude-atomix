@@ -79,6 +79,11 @@ and high contrast variants (`default-dark`, `default-hc` and
 
     tools/generate-theme.py
 
+The script also writes `data/themes/themes.gresource.xml`, which builds the
+themes into the application, as the levels are. Levels and themes in
+`~/.atomix/level` and `~/.atomix/themes` are used too, and take the place
+of those of Atomix with the same name.
+
 ## Source layout
 
 | File | Contents |

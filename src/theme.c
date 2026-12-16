@@ -160,10 +160,12 @@ static GdkPixbuf *pixbuf_from_surface (cairo_surface_t *surface)
   return pixbuf;
 }
 
-/* Loads an image file at the given size; a size of 0 means the image's
- * own size. SVG images are rendered at that size, others are scaled. */
-GdkPixbuf *theme_load_image_file (const gchar *file, gint width, gint height)
+/* Loads the image with the given URI at the given size; a size of 0
+ * means the image's own size. SVG images are rendered at that size,
+ * others are scaled. */
+GdkPixbuf *theme_load_image_file (const gchar *uri, gint width, gint height)
 {
+  g_autoptr (GFile) file = NULL;
   RsvgHandle *handle;
   RsvgRectangle viewport;
   cairo_surface_t *surface;
@@ -172,18 +174,24 @@ GdkPixbuf *theme_load_image_file (const gchar *file, gint width, gint height)
   GError *error = NULL;
   gdouble w, h;
 
-  g_return_val_if_fail (file != NULL, NULL);
+  g_return_val_if_fail (uri != NULL, NULL);
 
-  if (!g_str_has_suffix (file, ".svg"))
+  file = g_file_new_for_uri (uri);
+
+  if (!g_str_has_suffix (uri, ".svg"))
     {
+      g_autoptr (GInputStream) stream = G_INPUT_STREAM (g_file_read (file, NULL, &error));
+
+      if (stream == NULL)
+	goto out;
       if (width > 0 && height > 0)
-	pixbuf = gdk_pixbuf_new_from_file_at_scale (file, width, height, FALSE, &error);
+	pixbuf = gdk_pixbuf_new_from_stream_at_scale (stream, width, height, FALSE, NULL, &error);
       else
-	pixbuf = gdk_pixbuf_new_from_file (file, &error);
+	pixbuf = gdk_pixbuf_new_from_stream (stream, NULL, &error);
     }
   else
     {
-      handle = rsvg_handle_new_from_file (file, &error);
+      handle = rsvg_handle_new_from_gfile_sync (file, RSVG_HANDLE_FLAGS_NONE, NULL, &error);
       if (handle == NULL)
 	goto out;
 
@@ -218,7 +226,7 @@ GdkPixbuf *theme_load_image_file (const gchar *file, gint width, gint height)
 out:
   if (error != NULL)
     {
-      g_warning ("Couldn’t load image %s: %s", file, error->message);
+      g_warning ("Couldn’t load image %s: %s", uri, error->message);
       g_error_free (error);
     }
 

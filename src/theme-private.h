@@ -26,7 +26,7 @@
 typedef struct
 {
   GQuark id;			/* the id */
-  gchar *file;			/* file name */
+  gchar *file;			/* URI of the image file */
   gboolean loading_failed;	/* if once the image loading failed. */
   GdkPixbuf *image;		/* image */
   gint alpha;			/* alpha value to use for overy-/underlay */
@@ -38,7 +38,7 @@ struct _Theme
   GObject parent_instance;
 
   gchar *name;			/* name of the theme */
-  gchar *path;			/* full qualified path to the theme directory */
+  gchar *path;			/* URI of the theme directory */
 
   gint tile_width;		/* width of each tile */
   gint tile_height;		/* height of each tile */
@@ -54,6 +54,6 @@ GQuark theme_add_image (Theme * theme, const gchar * src, gint alpha);
 
 void theme_add_image_decoration (Theme * theme, GQuark base, GQuark decor);
 
-GdkPixbuf *theme_load_image_file (const gchar * file, gint width, gint height);
+GdkPixbuf *theme_load_image_file (const gchar * uri, gint width, gint height);
 
 #endif /* _ATOMIX_THEME_PRIVATE_H_ */

@@ -12,7 +12,6 @@ resource_path = '/io/github/sabriunal/claude-atomix'
 
 localedir = get_option('prefix') / get_option('localedir')
 datadir = get_option('prefix') / get_option('datadir')
-pkgdatadir = datadir / meson.project_name()
 bindir = get_option('prefix') / get_option('bindir')
 
 podir = meson.project_source_root() / 'po'
