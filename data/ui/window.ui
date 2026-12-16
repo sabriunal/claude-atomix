@@ -5,10 +5,6 @@
   <menu id="primary-menu">
     <section>
       <item>
-        <attribute name="label" translatable="yes">New Game</attribute>
-        <attribute name="action">win.GameNew</attribute>
-      </item>
-      <item>
         <attribute name="label" translatable="yes">Pause/Continue Game</attribute>
         <attribute name="action">win.GamePause</attribute>
       </item>
@@ -52,6 +48,12 @@
       <object class="AdwToolbarView">
         <child type="top">
           <object class="AdwHeaderBar" id="headerbar">
+            <child type="start">
+              <object class="GtkButton">
+                <property name="label" translatable="yes">New Game</property>
+                <property name="action-name">win.GameNew</property>
+              </object>
+            </child>
             <child type="start">
               <object class="GtkButton">
                 <property name="icon-name">edit-undo-symbolic</property>
