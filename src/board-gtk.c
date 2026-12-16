@@ -47,7 +47,6 @@ typedef struct
   guint row;
   guint col;
   gboolean selected;
-  guint arrow_show_timeout;
   gint mouse_steering;
   GtkWidget *sel_item;
   GtkWidget *selector;
@@ -367,7 +366,6 @@ static SelectorData *selector_create (void)
   data->col = 0;
   data->sel_item = NULL;
   data->selected = FALSE;
-  data->arrow_show_timeout = 0;
   data->mouse_steering = FALSE;
 
   data->selector = create_picture_from_pixbuf (pixbuf);
@@ -546,12 +544,9 @@ static void show_sensitive (GtkWidget *widget)
   gtk_widget_set_visible (widget, gtk_widget_is_sensitive (widget));
 }
 
-static gboolean show_arrow_group (SelectorData *data)
+static void show_arrow_group (SelectorData *data)
 {
   g_slist_foreach (data->arrows, (GFunc)show_sensitive, NULL);
-  data->arrow_show_timeout = 0;
-
-  return FALSE;
 }
 
 
@@ -903,11 +898,6 @@ static void selector_move_to (SelectorData *data, guint row, guint col)
 
   g_return_if_fail (data != NULL);
 
-  if (data->arrow_show_timeout > 0)
-    g_source_remove (data->arrow_show_timeout);
-
-  data->arrow_show_timeout = 0;
-
   theme_get_tile_size (board_theme, &tile_width, &tile_height);
 
   convert_to_canvas (board_theme, board_env, row, col, &x, &y);
@@ -970,15 +960,9 @@ static void selector_arrows_show (SelectorData *data)
 //  if (c >= 0)
     check_for_arrow (r, c, data->arrow_left);
 
-  if (data->mouse_steering)
-    show_arrow_group (data);
-  else {
-    if (data->arrow_show_timeout > 0)
-      g_source_remove (data->arrow_show_timeout);
-
-    data->arrow_show_timeout = 
-        g_timeout_add (2000, (GSourceFunc) show_arrow_group, data);
-  }
+  /* the arrows show at once, whether the atom was chosen with the mouse
+   * or with the keyboard */
+  show_arrow_group (data);
 }
 
 static void selector_select (SelectorData *data, GtkWidget *item)
@@ -1010,9 +994,6 @@ static void selector_unselect (SelectorData *data)
 
 static void selector_arrows_hide (SelectorData *data)
 {
-  if (data->arrow_show_timeout > 0)
-    g_source_remove (data->arrow_show_timeout);
-  data->arrow_show_timeout = 0;
   g_slist_foreach (data->arrows, set_widget_hidden, NULL);
 }
 
