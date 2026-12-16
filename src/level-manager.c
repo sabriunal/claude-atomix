@@ -31,44 +31,18 @@ static gchar *lookup_level_name (gchar *filename);
 static void add_level (LevelManager *lm, gchar *levelname, gchar *filename);
 static Level *load_level (gchar *filename);
 
-static GObjectClass *parent_class = NULL;
-
-static void level_manager_class_init (GObjectClass *class);
-static void level_manager_init (LevelManager *tm);
 static void level_manager_finalize (GObject *object);
 
-struct _LevelManagerPrivate
+struct _LevelManager
 {
+  GObject parent_instance;
+
   gboolean initialized;
   GList *level_seq;
   GHashTable *levels;
 };
 
-GType level_manager_get_type (void)
-{
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (LevelManagerClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) level_manager_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (LevelManager),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) level_manager_init,
-	};
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "LevelManager", &object_info, 0);
-    }
-
-  return object_type;
-}
+G_DEFINE_FINAL_TYPE (LevelManager, level_manager, G_TYPE_OBJECT)
 
 /*=================================================================
  
@@ -76,35 +50,26 @@ GType level_manager_get_type (void)
 
   ---------------------------------------------------------------*/
 
-static void level_manager_class_init (GObjectClass *class)
+static void level_manager_class_init (LevelManagerClass *klass)
 {
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = level_manager_finalize;
+  G_OBJECT_CLASS (klass)->finalize = level_manager_finalize;
 }
 
 static void level_manager_init (LevelManager *tm)
 {
-  LevelManagerPrivate *priv;
-
-  priv = g_new0 (LevelManagerPrivate, 1);
-  priv->initialized = FALSE;
-  priv->level_seq = NULL;
-  priv->levels = g_hash_table_new_full ((GHashFunc) g_str_hash,
+  tm->levels = g_hash_table_new_full ((GHashFunc) g_str_hash,
 					(GCompareFunc) g_str_equal,
 					(GDestroyNotify) g_free,
 					(GDestroyNotify) g_free);
-  tm->priv = priv;
 }
 
 static void level_manager_finalize (GObject *object)
 {
   LevelManager *tm = LEVEL_MANAGER (object);
-  g_hash_table_destroy (tm->priv->levels);
-  g_list_free_full (tm->priv->level_seq, g_free);
-  g_free (tm->priv);
-  tm->priv = NULL;
+  g_hash_table_destroy (tm->levels);
+  g_list_free_full (tm->level_seq, g_free);
 
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (level_manager_parent_class)->finalize (object);
 }
 
 LevelManager *level_manager_new (void)
@@ -129,11 +94,10 @@ sequence_parser_start_element (GMarkupParseContext  *context,
 {
   const gchar *prop_value;
   LevelManager *lm = LEVEL_MANAGER (user_data);
-  LevelManagerPrivate *priv = lm->priv;
 
   if (!g_strcmp0 (element_name, "level")) {
     prop_value = get_attribute_value ("name", attribute_names, attribute_values);
-    priv->level_seq = g_list_append (priv->level_seq, 
+    lm->level_seq = g_list_append (lm->level_seq, 
                                      g_strdup (prop_value));
   } else if (g_strcmp0 (element_name, "levelsequence") && 
              g_strcmp0 (element_name, "text")) {
@@ -185,18 +149,18 @@ void level_manager_init_levels (LevelManager *lm)
   gchar *sequence_file;
 
   g_return_if_fail (IS_LEVEL_MANAGER (lm));
-  g_return_if_fail (!lm->priv->initialized);
+  g_return_if_fail (!lm->initialized);
 
   /* load the sequence of the levels */
 
-  if (g_list_length (lm->priv->level_seq) == 0)
+  if (g_list_length (lm->level_seq) == 0)
     {
       sequence_file = g_build_filename (PKGDATADIR,
 					"level", "sequence", NULL);
       create_level_sequence (lm, sequence_file);
       g_free (sequence_file);
 
-      if (g_list_length (lm->priv->level_seq) == 0)
+      if (g_list_length (lm->level_seq) == 0)
 	{
 	  g_warning ("Couldn’t find level sequence description.");
 	}
@@ -211,10 +175,10 @@ void level_manager_init_levels (LevelManager *lm)
   search_level_in_dir (lm, dir_path);
   g_free (dir_path);
 
-  if (g_hash_table_size (lm->priv->levels) == 0)
+  if (g_hash_table_size (lm->levels) == 0)
     g_warning ("No level found.");
 
-  lm->priv->initialized = TRUE;
+  lm->initialized = TRUE;
 }
 
 gboolean level_manager_is_last_level (LevelManager *lm, Level *level)
@@ -222,10 +186,10 @@ gboolean level_manager_is_last_level (LevelManager *lm, Level *level)
   GList *last;
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), TRUE);
-  g_return_val_if_fail (lm->priv->initialized, TRUE);
+  g_return_val_if_fail (lm->initialized, TRUE);
   g_return_val_if_fail (IS_LEVEL (level), TRUE);
 
-  last = g_list_last (lm->priv->level_seq);
+  last = g_list_last (lm->level_seq);
   if (last == NULL)
     return TRUE;
 
@@ -273,11 +237,11 @@ static void add_level (LevelManager *lm, gchar *levelname, gchar *filename)
   g_return_if_fail (filename != NULL);
 
   /* don't add a theme twice */
-  search_result = g_hash_table_lookup (lm->priv->levels, levelname);
+  search_result = g_hash_table_lookup (lm->levels, levelname);
 
   if (search_result == NULL)
     {
-      g_hash_table_insert (lm->priv->levels,
+      g_hash_table_insert (lm->levels,
 			   g_strdup (levelname), g_strdup (filename));
 
 #ifdef DEBUG
@@ -286,31 +250,27 @@ static void add_level (LevelManager *lm, gchar *levelname, gchar *filename)
     }
 }
 
-
 Level *level_manager_get_next_level (LevelManager *lm, Level *current_level)
 {
-  LevelManagerPrivate *priv;
   gchar *levelname = NULL;
   gchar *filename = NULL;
   Level *level = NULL;
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
-  g_return_val_if_fail (lm->priv->initialized, NULL);
+  g_return_val_if_fail (lm->initialized, NULL);
 
-  if (g_list_length (lm->priv->level_seq) == 0)
+  if (g_list_length (lm->level_seq) == 0)
     return NULL;
-
-  priv = lm->priv;
 
   if (current_level == NULL)
     {
-      levelname = (gchar *) g_list_first (priv->level_seq)->data;
+      levelname = (gchar *) g_list_first (lm->level_seq)->data;
     }
   else
     {
       GList *result;
       result =
-	g_list_find_custom (priv->level_seq, level_get_name (current_level),
+	g_list_find_custom (lm->level_seq, level_get_name (current_level),
 			    (GCompareFunc) g_ascii_strcasecmp);
       if (result != NULL)
 	{
@@ -322,7 +282,7 @@ Level *level_manager_get_next_level (LevelManager *lm, Level *current_level)
 
   if (levelname != NULL)
     {
-      filename = g_hash_table_lookup (lm->priv->levels, levelname);
+      filename = g_hash_table_lookup (lm->levels, levelname);
       if (filename != NULL)
 	    level = load_level (filename);
     }
@@ -334,7 +294,7 @@ guint level_manager_get_n_levels (LevelManager *lm)
 {
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), 0);
 
-  return g_list_length (lm->priv->level_seq);
+  return g_list_length (lm->level_seq);
 }
 
 Level *level_manager_get_level (LevelManager *lm, guint index)
@@ -343,13 +303,13 @@ Level *level_manager_get_level (LevelManager *lm, guint index)
   gchar *filename;
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
-  g_return_val_if_fail (lm->priv->initialized, NULL);
+  g_return_val_if_fail (lm->initialized, NULL);
 
-  levelname = g_list_nth_data (lm->priv->level_seq, index);
+  levelname = g_list_nth_data (lm->level_seq, index);
   if (levelname == NULL)
     return NULL;
 
-  filename = g_hash_table_lookup (lm->priv->levels, levelname);
+  filename = g_hash_table_lookup (lm->levels, levelname);
   if (filename == NULL)
     return NULL;
 
@@ -363,12 +323,12 @@ gint level_manager_get_level_index (LevelManager *lm, Level *level)
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), -1);
   g_return_val_if_fail (IS_LEVEL (level), -1);
 
-  result = g_list_find_custom (lm->priv->level_seq, level_get_name (level),
+  result = g_list_find_custom (lm->level_seq, level_get_name (level),
                                (GCompareFunc) g_ascii_strcasecmp);
   if (result == NULL)
     return -1;
 
-  return g_list_position (lm->priv->level_seq, result);
+  return g_list_position (lm->level_seq, result);
 }
 
 static void add_level_to_list (gchar *key, gpointer value, GList **list)
@@ -383,7 +343,7 @@ GList *level_manager_get_available_levels (LevelManager *lm)
 
   g_return_val_if_fail (IS_LEVEL_MANAGER (lm), NULL);
 
-  g_hash_table_foreach (lm->priv->levels, (GHFunc) add_level_to_list, &list);
+  g_hash_table_foreach (lm->levels, (GHFunc) add_level_to_list, &list);
 
   return list;
 }
@@ -442,7 +402,7 @@ static Level *load_level (gchar *filename)
   level_file = g_file_new_for_path (filename);
   if (g_file_load_contents (level_file, NULL, &level_contents, &level_length, NULL, NULL)) {
     level = level_new ();
-    level->priv->file_name = g_path_get_basename (filename);
+    level->file_name = g_path_get_basename (filename);
     parse_context = g_markup_parse_context_new (&level_parser,
                                                 G_MARKUP_TREAT_CDATA_AS_TEXT,
                                                 level,

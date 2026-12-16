@@ -33,8 +33,10 @@ typedef struct
   GSList *decorations;		/* possible decoration images */
 } ThemeImage;
 
-struct _ThemePrivate
+struct _Theme
 {
+  GObject parent_instance;
+
   gchar *name;			/* name of the theme */
   gchar *path;			/* full qualified path to the theme directory */
 

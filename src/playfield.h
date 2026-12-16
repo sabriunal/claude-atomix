@@ -20,32 +20,22 @@
 #ifndef _ATOMIX_PLAY_FIELD_H
 #define _ATOMIX_PLAY_FIELD_H
 
+#include <glib-object.h>
 #include <stdlib.h>
 #include "tile.h"
 #include "theme.h"
 
-#define PLAYFIELD_TYPE        (playfield_get_type ())
-#define PLAYFIELD(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), PLAYFIELD_TYPE, PlayField))
-#define PLAYFIELD_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), PLAYFIELD_TYPE, PlayFieldClass))
-#define IS_PLAYFIELD(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), PLAYFIELD_TYPE))
-#define IS_PLAYFIELD_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), PLAYFIELD_TYPE))
+G_BEGIN_DECLS
+
+#define PLAYFIELD_TYPE (ATOMIX_TYPE_PLAYFIELD)
+#define ATOMIX_TYPE_PLAYFIELD (playfield_get_type ())
+G_DECLARE_FINAL_TYPE (PlayField, playfield, ATOMIX, PLAYFIELD, GObject)
+#define PLAYFIELD(o) ATOMIX_PLAYFIELD (o)
+#define IS_PLAYFIELD(o) ATOMIX_IS_PLAYFIELD (o)
 #define PLAYFIELD_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), PLAYFIELD_TYPE, PlayFieldClass))
 
 
-typedef struct _PlayFieldPrivate PlayFieldPrivate;
 
-typedef struct
-{
-  GObject parent;
-  PlayFieldPrivate *priv;
-} PlayField;
-
-typedef struct
-{
-  GObjectClass parent_class;
-} PlayFieldClass;
-
-GType playfield_get_type (void);
 
 PlayField *playfield_new (void);
 
@@ -100,5 +90,7 @@ playfield_parser_end_element (GMarkupParseContext  *context,
                               const gchar          *element_name,
                               gpointer              user_data,
                               GError              **error);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_PLAY_FIELD_H */

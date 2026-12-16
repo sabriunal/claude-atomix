@@ -24,45 +24,16 @@
 #include <cairo.h>
 #include <librsvg/rsvg.h>
 
-
 /*=================================================================
  
   Declaration of internal functions
 
   ---------------------------------------------------------------*/
 
-static void theme_class_init (GObjectClass *class);
-static void theme_init (Theme *theme);
 static void theme_finalize (GObject *object);
 static void destroy_theme_image (gpointer data);
 
-static GObjectClass *parent_class;
-
-GType theme_get_type (void)
-{
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info = {
-	sizeof (ThemeClass),
-	(GBaseInitFunc) NULL,
-	(GBaseFinalizeFunc) NULL,
-	(GClassInitFunc) theme_class_init,
-	NULL,			/* clas_finalize */
-	NULL,			/* class_data */
-	sizeof (Theme),
-	0,			/* n_preallocs */
-	(GInstanceInitFunc) theme_init,
-      };
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "Theme", &object_info, 0);
-    }
-
-  return object_type;
-}
-
+G_DEFINE_FINAL_TYPE (Theme, theme, G_TYPE_OBJECT)
 
 /*=================================================================
  
@@ -70,33 +41,18 @@ GType theme_get_type (void)
 
   ---------------------------------------------------------------*/
 
-static void theme_class_init (GObjectClass *class)
+static void theme_class_init (ThemeClass *klass)
 {
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = theme_finalize;
+  G_OBJECT_CLASS (klass)->finalize = theme_finalize;
 }
 
 static void theme_init (Theme *theme)
 {
-  ThemePrivate *priv;
-
-  priv = g_new0 (ThemePrivate, 1);
-
-  priv->name = NULL;
-  priv->path = NULL;
-  priv->tile_width = 0;
-  priv->tile_height = 0;
-  priv->bg_color.red = 0;
-  priv->bg_color.green = 0;
-  priv->bg_color.blue = 0;
-  g_datalist_init (&priv->images);
-
-  theme->priv = priv;
+  g_datalist_init (&theme->images);
 }
 
 static void theme_finalize (GObject *object)
 {
-  ThemePrivate *priv;
   Theme *theme = THEME (object);
 
   g_return_if_fail (theme != NULL);
@@ -104,23 +60,19 @@ static void theme_finalize (GObject *object)
 #ifdef DEBUG
   g_message ("Finalize theme");
 #endif
-  priv = theme->priv;
 
-  if (priv->name)
-    g_free (priv->name);
-  priv->name = NULL;
+  if (theme->name)
+    g_free (theme->name);
+  theme->name = NULL;
 
-  if (priv->path)
-    g_free (priv->path);
-  priv->path = NULL;
+  if (theme->path)
+    g_free (theme->path);
+  theme->path = NULL;
 
-  if (priv->images)
-    g_datalist_clear (&priv->images);
+  if (theme->images)
+    g_datalist_clear (&theme->images);
 
-  g_free (theme->priv);
-  theme->priv = NULL;
-
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (theme_parent_class)->finalize (object);
 }
 
 Theme *theme_new (void)
@@ -129,7 +81,6 @@ Theme *theme_new (void)
   theme = THEME (g_object_new (THEME_TYPE, NULL));
   return theme;
 }
-
 
 /*=================================================================
  
@@ -141,7 +92,7 @@ gchar *theme_get_name (Theme *theme)
 {
   g_return_val_if_fail (IS_THEME (theme), NULL);
 
-  return theme->priv->name;
+  return theme->name;
 }
 
 static void destroy_theme_image (gpointer data)
@@ -320,7 +271,6 @@ static GdkPixbuf *get_theme_image_pixbuf (Theme *theme, ThemeImage *ti)
 static GdkPixbuf *create_sub_images (Theme *theme, Tile *tile,
 				     TileSubType sub_type)
 {
-  ThemePrivate *priv;
   GSList *elem;
   ThemeImage *ti;
   GdkPixbuf *pixbuf = NULL;
@@ -329,13 +279,11 @@ static GdkPixbuf *create_sub_images (Theme *theme, Tile *tile,
   g_return_val_if_fail (IS_THEME (theme), NULL);
   g_return_val_if_fail (IS_TILE (tile), NULL);
 
-  priv = theme->priv;
-
   elem = tile_get_sub_ids (tile, sub_type);
 
   for (; elem != NULL; elem = elem->next)
     {
-      ti = g_datalist_id_get_data (&priv->images, GPOINTER_TO_QUARK (elem->data));
+      ti = g_datalist_id_get_data (&theme->images, GPOINTER_TO_QUARK (elem->data));
       if (ti == NULL)
 	continue;
 
@@ -381,7 +329,7 @@ gboolean theme_apply_decoration (Theme *theme, Tile *tile)
   g_return_val_if_fail (IS_THEME (theme), FALSE);
   g_return_val_if_fail (IS_TILE (tile), FALSE);
 
-  ti = g_datalist_id_get_data (&theme->priv->images, tile_get_base_id (tile));
+  ti = g_datalist_id_get_data (&theme->images, tile_get_base_id (tile));
   if (ti->decorations == NULL)
     return FALSE;
 
@@ -395,7 +343,6 @@ gboolean theme_apply_decoration (Theme *theme, Tile *tile)
 
 GdkPixbuf *theme_get_tile_image (Theme *theme, Tile *tile)
 {
-  ThemePrivate *priv;
   GQuark image_id;
   ThemeImage *ti = NULL;
   GdkPixbuf *underlay_pb = NULL;
@@ -407,14 +354,12 @@ GdkPixbuf *theme_get_tile_image (Theme *theme, Tile *tile)
   g_return_val_if_fail (IS_THEME (theme), NULL);
   g_return_val_if_fail (IS_TILE (tile), NULL);
 
-  priv = theme->priv;
-
   image_id = tile_get_base_id (tile);
 
   underlay_pb = create_sub_images (theme, tile, TILE_SUB_UNDERLAY);
   overlay_pb = create_sub_images (theme, tile, TILE_SUB_OVERLAY);
 
-  ti = g_datalist_id_get_data (&priv->images, image_id);
+  ti = g_datalist_id_get_data (&theme->images, image_id);
   base_pb = get_theme_image_pixbuf (theme, ti);
   if (base_pb == NULL)
     {
@@ -482,7 +427,7 @@ GdkPixbuf *theme_get_selector_image (Theme *theme)
 
   g_return_val_if_fail (IS_THEME (theme), NULL);
 
-  ti = g_datalist_id_get_data (&theme->priv->images, cursor_id);
+  ti = g_datalist_id_get_data (&theme->images, cursor_id);
 
   return get_theme_image_pixbuf (theme, ti);
 }
@@ -503,7 +448,7 @@ void theme_get_selector_arrow_images (Theme *theme, GdkPixbuf **arrows)
 
   for (i = 0; i < 4; i++)
     {
-      ti = g_datalist_id_get_data (&theme->priv->images, arrow_id[i]);
+      ti = g_datalist_id_get_data (&theme->images, arrow_id[i]);
       arrows[i] = get_theme_image_pixbuf (theme, ti);
     }
 }
@@ -514,15 +459,14 @@ void theme_get_tile_size (Theme *theme, gint *width, gint *height)
 
   g_return_if_fail (IS_THEME (theme));
 
-  *width = theme->priv->tile_width;
-  *height = theme->priv->tile_height;
+  *width = theme->tile_width;
+  *height = theme->tile_height;
 }
 
 GdkRGBA *theme_get_background_color (Theme *theme)
 {
-  return &(theme->priv->bg_color);
+  return &(theme->bg_color);
 }
-
 
 GQuark theme_add_image (Theme *theme, const gchar *src, gint alpha)
 {
@@ -548,7 +492,7 @@ GQuark theme_add_image (Theme *theme, const gchar *src, gint alpha)
 
   ti->id = g_quark_from_string (filename);
 
-  g_datalist_id_set_data_full (&theme->priv->images,
+  g_datalist_id_set_data_full (&theme->images,
 			       ti->id, ti, destroy_theme_image);
 
   g_free (filename);
@@ -562,7 +506,7 @@ void theme_add_image_decoration (Theme *theme, GQuark base, GQuark decor)
 
   g_return_if_fail (IS_THEME (theme));
 
-  ti = g_datalist_id_get_data (&theme->priv->images, base);
+  ti = g_datalist_id_get_data (&theme->images, base);
   if (ti == NULL)
     return;
 

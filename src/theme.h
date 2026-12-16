@@ -20,6 +20,7 @@
 #ifndef _ATOMIX_THEME_H_
 #define _ATOMIX_THEME_H_
 
+#include <glib-object.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gdk/gdk.h>
 #include "tile.h"
@@ -29,27 +30,15 @@
 #define THEME_RENDER_SCALE 4
 
 
-#define THEME_TYPE        (theme_get_type ())
-#define THEME(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), THEME_TYPE, Theme))
-#define THEME_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), THEME_TYPE, ThemeClass))
-#define IS_THEME(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), THEME_TYPE))
-#define IS_THEME_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), THEME_TYPE))
-#define THEME_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), THEME_TYPE, ThemeClass))
+G_BEGIN_DECLS
 
-typedef struct _ThemePrivate ThemePrivate;
+#define THEME_TYPE (ATOMIX_TYPE_THEME)
+#define ATOMIX_TYPE_THEME (theme_get_type ())
+G_DECLARE_FINAL_TYPE (Theme, theme, ATOMIX, THEME, GObject)
+#define THEME(o) ATOMIX_THEME (o)
+#define IS_THEME(o) ATOMIX_IS_THEME (o)
 
-typedef struct
-{
-  GObject parent;
-  ThemePrivate *priv;
-} Theme;
 
-typedef struct
-{
-  GObjectClass parent_class;
-} ThemeClass;
-
-GType theme_get_type (void);
 
 /* This class can't be directyl instantiated. Use
  * ThemeManager to get an Theme object.
@@ -68,5 +57,7 @@ void theme_get_tile_size (Theme * theme, gint * width, gint * height);
 gchar *theme_get_name (Theme * theme);
 
 gboolean theme_apply_decoration (Theme * theme, Tile * tile);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_THEME_H_ */

@@ -22,44 +22,18 @@
 #include "tile.h"
 #include "xml-util.h"
 
-static GObjectClass *parent_class = NULL;
-
-static void tile_class_init (GObjectClass *class);
-static void tile_init (Tile *tile);
 static void tile_finalize (GObject *object);
 
-struct _TilePrivate
+struct _Tile
 {
+  GObject parent_instance;
+
   TileType type;
   GQuark base_id;
   GSList *sub_id_list[2];
 };
 
-GType tile_get_type (void)
-{
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (TileClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) tile_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (Tile),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) tile_init,
-	};
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "Tile", &object_info, 0);
-    }
-
-  return object_type;
-}
+G_DEFINE_FINAL_TYPE (Tile, tile, G_TYPE_OBJECT)
 
 /*=================================================================
  
@@ -67,42 +41,31 @@ GType tile_get_type (void)
 
   ---------------------------------------------------------------*/
 
-static void tile_class_init (GObjectClass *class)
+static void tile_class_init (TileClass *klass)
 {
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = tile_finalize;
+  G_OBJECT_CLASS (klass)->finalize = tile_finalize;
 }
 
 static void tile_init (Tile *tile)
 {
-  TilePrivate *priv;
-
-  priv = g_new0 (TilePrivate, 1);
-  priv->type = TILE_TYPE_UNKNOWN;
-  priv->base_id = 0;
-  priv->sub_id_list[TILE_SUB_OVERLAY] = NULL;
-  priv->sub_id_list[TILE_SUB_UNDERLAY] = NULL;
-
-  tile->priv = priv;
+  tile->type = TILE_TYPE_UNKNOWN;
 }
 
 static void tile_finalize (GObject *object)
 {
   Tile *tile = TILE (object);
 
-  g_slist_free (tile->priv->sub_id_list[TILE_SUB_OVERLAY]);
-  g_slist_free (tile->priv->sub_id_list[TILE_SUB_UNDERLAY]);
-  g_free (tile->priv);
-  tile->priv = NULL;
+  g_slist_free (tile->sub_id_list[TILE_SUB_OVERLAY]);
+  g_slist_free (tile->sub_id_list[TILE_SUB_UNDERLAY]);
 
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (tile_parent_class)->finalize (object);
 }
 
 Tile *tile_new (TileType type)
 {
   Tile *tile;
   tile = TILE (g_object_new (TILE_TYPE, NULL));
-  tile->priv->type = type;
+  tile->type = type;
 
   return tile;
 }
@@ -120,17 +83,17 @@ Tile *tile_copy (Tile *tile)
 
   g_return_val_if_fail (IS_TILE (tile), NULL);
 
-  tile_copy = tile_new (tile->priv->type);
-  tile_copy->priv->base_id = tile->priv->base_id;
+  tile_copy = tile_new (tile->type);
+  tile_copy->base_id = tile->base_id;
 
   for (i = 0; i < 2; i++)
     {
-      sub_id = tile->priv->sub_id_list[i];
+      sub_id = tile->sub_id_list[i];
       for (; sub_id != NULL; sub_id = sub_id->next)
 	{
 	  id = GPOINTER_TO_QUARK (sub_id->data);
-	  tile_copy->priv->sub_id_list[i] =
-	    g_slist_append (tile_copy->priv->sub_id_list[i],
+	  tile_copy->sub_id_list[i] =
+	    g_slist_append (tile_copy->sub_id_list[i],
 			    GQUARK_TO_POINTER (id));
 	}
     }
@@ -142,21 +105,21 @@ GSList *tile_get_sub_ids (Tile *tile, TileSubType sub_type)
 {
   g_return_val_if_fail (IS_TILE (tile), NULL);
 
-  return tile->priv->sub_id_list[sub_type];
+  return tile->sub_id_list[sub_type];
 }
 
 GQuark tile_get_base_id (Tile *tile)
 {
   g_return_val_if_fail (IS_TILE (tile), 0);
 
-  return tile->priv->base_id;
+  return tile->base_id;
 }
 
 TileType tile_get_tile_type (Tile *tile)
 {
   g_return_val_if_fail (IS_TILE (tile), TILE_TYPE_UNKNOWN);
 
-  return tile->priv->type;
+  return tile->type;
 }
 
 static gint list_compare_func (gconstpointer a, gconstpointer b)
@@ -168,8 +131,8 @@ void tile_add_sub_id (Tile *tile, guint id, TileSubType sub_type)
 {
   g_return_if_fail (IS_TILE (tile));
 
-  tile->priv->sub_id_list[sub_type] =
-    g_slist_insert_sorted (tile->priv->sub_id_list[sub_type],
+  tile->sub_id_list[sub_type] =
+    g_slist_insert_sorted (tile->sub_id_list[sub_type],
 			   GQUARK_TO_POINTER (id), list_compare_func);
 }
 
@@ -179,27 +142,27 @@ void tile_remove_sub_id (Tile *tile, guint id, TileSubType sub_type)
 
   g_return_if_fail (IS_TILE (tile));
 
-  result = g_slist_find (tile->priv->sub_id_list[sub_type],
+  result = g_slist_find (tile->sub_id_list[sub_type],
 			 GQUARK_TO_POINTER (id));
 
   if (result != NULL)
-    tile->priv->sub_id_list[sub_type] =
-      g_slist_delete_link (tile->priv->sub_id_list[sub_type], result);
+    tile->sub_id_list[sub_type] =
+      g_slist_delete_link (tile->sub_id_list[sub_type], result);
 }
 
 void tile_remove_all_sub_ids (Tile *tile, TileSubType sub_type)
 {
   g_return_if_fail (IS_TILE (tile));
 
-  g_slist_free (tile->priv->sub_id_list[sub_type]);
-  tile->priv->sub_id_list[sub_type] = NULL;
+  g_slist_free (tile->sub_id_list[sub_type]);
+  tile->sub_id_list[sub_type] = NULL;
 }
 
 void tile_set_base_id (Tile *tile, GQuark id)
 {
   g_return_if_fail (IS_TILE (tile));
 
-  tile->priv->base_id = id;
+  tile->base_id = id;
 }
 
 gboolean tile_is_equal (Tile *tile, Tile *comp)
@@ -211,16 +174,16 @@ gboolean tile_is_equal (Tile *tile, Tile *comp)
   g_return_val_if_fail (IS_TILE (tile), FALSE);
   g_return_val_if_fail (IS_TILE (comp), FALSE);
 
-  if (tile->priv->type != comp->priv->type)
+  if (tile->type != comp->type)
     return FALSE;
 
-  if (tile->priv->base_id != comp->priv->base_id)
+  if (tile->base_id != comp->base_id)
     return FALSE;
 
   for (i = 0; i < 2; i++)
     {
-      elem = tile->priv->sub_id_list[i];
-      comp_elem = comp->priv->sub_id_list[i];
+      elem = tile->sub_id_list[i];
+      comp_elem = comp->sub_id_list[i];
       for (; elem != NULL && comp_elem != NULL;
 	   elem = elem->next, comp_elem = comp_elem->next)
 	{
@@ -240,7 +203,7 @@ void tile_set_tile_type (Tile *tile, TileType type)
 {
   g_return_if_fail (IS_TILE (tile));
 
-  tile->priv->type = type;
+  tile->type = type;
 }
 
 void tile_print (Tile *tile)
@@ -249,7 +212,7 @@ void tile_print (Tile *tile)
 
   g_return_if_fail (IS_TILE (tile));
 
-  switch (tile->priv->type)
+  switch (tile->type)
     {
     case TILE_TYPE_NONE:
       type_str = "NONE";
@@ -278,7 +241,6 @@ void tile_print (Tile *tile)
   g_print ("%s ", type_str);
 
 }
-
 
 /*=================================================================
  

@@ -23,27 +23,15 @@
 #include <glib-object.h>
 #include "theme.h"
 
-#define THEME_MANAGER_TYPE        (theme_manager_get_type ())
-#define THEME_MANAGER(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), THEME_MANAGER_TYPE, ThemeManager))
-#define THEME_MANAGER_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), THEME_MANAGER_TYPE, ThemeManager))
-#define IS_THEME_MANAGER(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), THEME_MANAGER_TYPE))
-#define IS_THEME_MANAGER_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), THEME_MANAGER_TYPE))
-#define THEME_MANAGER_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), THEME_MANAGER_TYPE, ThemeManagerClass))
+G_BEGIN_DECLS
 
-typedef struct _ThemeManagerPrivate ThemeManagerPrivate;
+#define THEME_MANAGER_TYPE (ATOMIX_TYPE_THEME_MANAGER)
+#define ATOMIX_TYPE_THEME_MANAGER (theme_manager_get_type ())
+G_DECLARE_FINAL_TYPE (ThemeManager, theme_manager, ATOMIX, THEME_MANAGER, GObject)
+#define THEME_MANAGER(o) ATOMIX_THEME_MANAGER (o)
+#define IS_THEME_MANAGER(o) ATOMIX_IS_THEME_MANAGER (o)
 
-typedef struct
-{
-  GObject parent;
-  ThemeManagerPrivate *priv;
-} ThemeManager;
 
-typedef struct
-{
-  GObjectClass parent_class;
-} ThemeManagerClass;
-
-GType theme_manager_get_type (void);
 
 ThemeManager *theme_manager_new (void);
 
@@ -52,5 +40,7 @@ void theme_manager_init_themes (ThemeManager * tm);
 Theme *theme_manager_get_theme (ThemeManager * tm, const gchar * theme_name);
 
 GList *theme_manager_get_available_themes (ThemeManager * tm);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_THEME_MANAGER_H_ */

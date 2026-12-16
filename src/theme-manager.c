@@ -25,20 +25,18 @@
 #include "theme-private.h"
 #include "xml-util.h"
 
-static GObjectClass *parent_class = NULL;
-
 static void search_themes_in_dir (ThemeManager *tm, const gchar *dir_path);
 static void add_theme (ThemeManager *tm, gchar *themename, gchar *dirpath);
 static void add_theme_to_list (gchar *key, gpointer value, GList **list);
 static Theme *load_theme (gchar *theme_dir);
 static gchar *lookup_theme_name (gchar *theme_file);
 
-static void theme_manager_class_init (GObjectClass *class);
-static void theme_manager_init (ThemeManager *tm);
 static void theme_manager_finalize (GObject *object);
 
-struct _ThemeManagerPrivate
+struct _ThemeManager
 {
+  GObject parent_instance;
+
   gboolean initialized;
   GHashTable *themes;
 };
@@ -53,17 +51,16 @@ theme_parser_start_element (GMarkupParseContext  *context,
 {
   const gchar *prop_value;
   Theme *theme = THEME (user_data);
-  ThemePrivate *priv = theme->priv;
 
   if (!g_strcmp0 (element_name, "theme")) {
     prop_value = get_attribute_value ("name", attribute_names, attribute_values);
-    priv->name = g_strdup (prop_value);
+    theme->name = g_strdup (prop_value);
   } else if (!g_strcmp0 (element_name, "icon")) {
     gchar *src;
     GdkPixbuf *pixbuf;
     gint alpha = 255;
 
-    src = g_build_filename (theme->priv->path, 
+    src = g_build_filename (theme->path, 
                             get_attribute_value ("src", attribute_names, attribute_values),
                             NULL);
 
@@ -72,11 +69,11 @@ theme_parser_start_element (GMarkupParseContext  *context,
     if (prop_value != NULL)
       alpha = CLAMP (atoi (prop_value), 0, 255);
 
-    if (theme->priv->tile_width == 0) {
+    if (theme->tile_width == 0) {
       pixbuf = theme_load_image_file (src, 0, 0);
       if (pixbuf != NULL) {
-        theme->priv->tile_width = gdk_pixbuf_get_width (pixbuf);
-        theme->priv->tile_height = gdk_pixbuf_get_height (pixbuf);
+        theme->tile_width = gdk_pixbuf_get_width (pixbuf);
+        theme->tile_height = gdk_pixbuf_get_height (pixbuf);
         g_object_unref (pixbuf);
       }
     }
@@ -87,15 +84,15 @@ theme_parser_start_element (GMarkupParseContext  *context,
   } else if (!g_strcmp0 (element_name, "bgcolor")) {
     /* handle background color */
     prop_value = get_attribute_value ("color", attribute_names, attribute_values);
-    gdk_rgba_parse (&(priv->bg_color), prop_value);
+    gdk_rgba_parse (&(theme->bg_color), prop_value);
   } else if (!g_strcmp0 (element_name, "bgcolor_rgb")) {
     /* handle rgb color node */
     prop_value = get_attribute_value ("red", attribute_names, attribute_values);
-    priv->bg_color.red = (atof (prop_value) / 255.0) * 65536;
+    theme->bg_color.red = (atof (prop_value) / 255.0) * 65536;
     prop_value = get_attribute_value ("blue", attribute_names, attribute_values);
-    priv->bg_color.blue = (atof (prop_value) / 255.0) * 65536;
+    theme->bg_color.blue = (atof (prop_value) / 255.0) * 65536;
     prop_value = get_attribute_value ("green", attribute_names, attribute_values);
-    priv->bg_color.green = (atof (prop_value) / 255.0) * 65536;
+    theme->bg_color.green = (atof (prop_value) / 255.0) * 65536;
   } else if (!g_strcmp0 (element_name, "decor")) {
     gchar *src;
     const gchar *base;
@@ -103,7 +100,7 @@ theme_parser_start_element (GMarkupParseContext  *context,
     GQuark decor_id;
     gint alpha = 255;
 
-    src = g_build_filename (theme->priv->path, 
+    src = g_build_filename (theme->path, 
                             get_attribute_value ("src", attribute_names, attribute_values),
                             NULL);
 
@@ -133,31 +130,7 @@ static GMarkupParser theme_parser =
   xml_parser_log_error
 };
 
-GType theme_manager_get_type (void)
-{
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (ThemeManagerClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) theme_manager_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (ThemeManager),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) theme_manager_init,
-	};
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "ThemeManager", &object_info, 0);
-    }
-
-  return object_type;
-}
+G_DEFINE_FINAL_TYPE (ThemeManager, theme_manager, G_TYPE_OBJECT)
 
 /*=================================================================
  
@@ -165,35 +138,25 @@ GType theme_manager_get_type (void)
 
   ---------------------------------------------------------------*/
 
-static void theme_manager_class_init (GObjectClass *class)
+static void theme_manager_class_init (ThemeManagerClass *klass)
 {
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = theme_manager_finalize;
+  G_OBJECT_CLASS (klass)->finalize = theme_manager_finalize;
 }
 
 static void theme_manager_init (ThemeManager *tm)
 {
-  ThemeManagerPrivate *priv;
-
-  priv = g_new0 (ThemeManagerPrivate, 1);
-  priv->initialized = FALSE;
-  priv->themes = g_hash_table_new_full ((GHashFunc) g_str_hash,
+  tm->themes = g_hash_table_new_full ((GHashFunc) g_str_hash,
 					(GCompareFunc) g_str_equal,
 					(GDestroyNotify) g_free,
 					(GDestroyNotify) g_free);
-
-  tm->priv = priv;
 }
 
 static void theme_manager_finalize (GObject *object)
 {
   ThemeManager *tm = THEME_MANAGER (object);
-  g_hash_table_destroy (tm->priv->themes);
+  g_hash_table_destroy (tm->themes);
 
-  g_free (tm->priv);
-  tm->priv = NULL;
-
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (theme_manager_parent_class)->finalize (object);
 }
 
 ThemeManager *theme_manager_new (void)
@@ -209,7 +172,7 @@ void theme_manager_init_themes (ThemeManager *tm)
   gchar *dir_path;
 
   g_return_if_fail (IS_THEME_MANAGER (tm));
-  g_return_if_fail (!tm->priv->initialized);
+  g_return_if_fail (!tm->initialized);
 
   dir_path = g_build_filename (g_get_home_dir (), ".atomix", "themes", NULL);
   search_themes_in_dir (tm, dir_path);
@@ -219,10 +182,10 @@ void theme_manager_init_themes (ThemeManager *tm)
   search_themes_in_dir (tm, dir_path);
   g_free (dir_path);
 
-  if (g_hash_table_size (tm->priv->themes) == 0)
+  if (g_hash_table_size (tm->themes) == 0)
     g_warning ("No themes found.");
 
-  tm->priv->initialized = TRUE;
+  tm->initialized = TRUE;
 }
 
 static void search_themes_in_dir (ThemeManager *tm, const gchar *dir_path)
@@ -270,11 +233,11 @@ static void add_theme (ThemeManager *tm, gchar *themename, gchar *dirpath)
   g_return_if_fail (dirpath != NULL);
 
   /* don't add a theme twice */
-  search_result = g_hash_table_lookup (tm->priv->themes, themename);
+  search_result = g_hash_table_lookup (tm->themes, themename);
 
   if (search_result == NULL)
     {
-      g_hash_table_insert (tm->priv->themes,
+      g_hash_table_insert (tm->themes,
 			   g_strdup (themename), g_strdup (dirpath));
 
 #ifdef DEBUG
@@ -289,7 +252,7 @@ GList *theme_manager_get_available_themes (ThemeManager *tm)
 
   g_return_val_if_fail (IS_THEME_MANAGER (tm), NULL);
 
-  g_hash_table_foreach (tm->priv->themes, (GHFunc) add_theme_to_list, &list);
+  g_hash_table_foreach (tm->themes, (GHFunc) add_theme_to_list, &list);
 
   return list;
 }
@@ -306,16 +269,15 @@ static void add_theme_to_list (gchar *key, gpointer value, GList **list)
 
   ======================================================================== */
 
-
 Theme *theme_manager_get_theme (ThemeManager *tm, const gchar *theme_name)
 {
   Theme *theme;
   gchar *theme_dir;
 
   g_return_val_if_fail (IS_THEME_MANAGER (tm), NULL);
-  g_return_val_if_fail (tm->priv->initialized, NULL);
+  g_return_val_if_fail (tm->initialized, NULL);
 
-  theme_dir = g_hash_table_lookup (tm->priv->themes, theme_name);
+  theme_dir = g_hash_table_lookup (tm->themes, theme_name);
   if (theme_dir == NULL)
     return NULL;
 
@@ -324,11 +286,9 @@ Theme *theme_manager_get_theme (ThemeManager *tm, const gchar *theme_name)
   return theme;
 }
 
-
 static Theme *load_theme (gchar *theme_dir)
 {
   Theme *theme = NULL;
-  ThemePrivate *priv;
   gchar *theme_file_path;
   GFile *theme_file;
   gchar *theme_contents;
@@ -351,8 +311,7 @@ static Theme *load_theme (gchar *theme_dir)
 
   if (g_file_load_contents (theme_file, NULL, &theme_contents, &theme_length, NULL, NULL)) {
     theme = theme_new ();
-    priv = theme->priv;
-    priv->path = g_strdup (theme_dir);
+    theme->path = g_strdup (theme_dir);
     parse_context = g_markup_parse_context_new (&theme_parser,
                                                 G_MARKUP_TREAT_CDATA_AS_TEXT,
                                                 theme,

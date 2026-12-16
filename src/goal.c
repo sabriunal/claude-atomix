@@ -22,14 +22,12 @@
 #include "goal.h"
 #include "canvas_helper.h"
 
-static GObjectClass *parent_class = NULL;
-
-static void goal_class_init (GObjectClass * class);
-static void goal_init (Goal * goal);
 static void goal_finalize (GObject * object);
 
-struct _GoalPrivate
+struct _Goal
 {
+  GObject parent_instance;
+
   PlayField *pf;
   GSList *index;
 };
@@ -52,47 +50,15 @@ typedef struct
   gint vert;
 } PositionOffset;
 
-GType goal_get_type (void)
+G_DEFINE_FINAL_TYPE (Goal, goal, G_TYPE_OBJECT)
+
+static void goal_class_init (GoalClass *klass)
 {
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (GoalClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) goal_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (Goal),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) goal_init,
-	};
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "Goal", &object_info, 0);
-    }
-
-  return object_type;
-}
-
-static void goal_class_init (GObjectClass *class)
-{
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = goal_finalize;
+  G_OBJECT_CLASS (klass)->finalize = goal_finalize;
 }
 
 static void goal_init (Goal *goal)
 {
-  GoalPrivate *priv;
-
-  priv = g_new0 (GoalPrivate, 1);
-  priv->pf = NULL;
-  priv->index = NULL;
-
-  goal->priv = priv;
 }
 
 static void goal_finalize (GObject *object)
@@ -106,10 +72,10 @@ static void goal_finalize (GObject *object)
   g_message ("Finalize Goal");
 #endif
 
-  if (goal->priv->pf)
-    g_object_unref (goal->priv->pf);
+  if (goal->pf)
+    g_object_unref (goal->pf);
 
-  for (td_it = goal->priv->index; td_it != NULL; td_it = td_it->next)
+  for (td_it = goal->index; td_it != NULL; td_it = td_it->next)
     {
       td = (TileData *) td_it->data;
       g_object_unref (td->tile);
@@ -119,12 +85,9 @@ static void goal_finalize (GObject *object)
 
       g_slist_free (td->position);
     }
-  g_slist_free (goal->priv->index);
+  g_slist_free (goal->index);
 
-  g_free (goal->priv);
-  goal->priv = NULL;
-
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (goal_parent_class)->finalize (object);
 }
 
 static int find_tile (gconstpointer p1, gconstpointer p2)
@@ -152,10 +115,10 @@ Goal *goal_new (PlayField *pf)
 
   goal = GOAL (g_object_new (GOAL_TYPE, NULL));
 
-  goal->priv->pf = g_object_ref (pf);
+  goal->pf = g_object_ref (pf);
 
   /* initialise index */
-  goal->priv->index = NULL;
+  goal->index = NULL;
 
   for (row = 0; row < playfield_get_n_rows (pf); row++)
     {
@@ -176,7 +139,7 @@ Goal *goal_new (PlayField *pf)
 
 	      pattern.tile = tile;
 	      pattern.position = NULL;
-	      result = g_slist_find_custom (goal->priv->index,
+	      result = g_slist_find_custom (goal->index,
 					    &pattern,
 					    (GCompareFunc) find_tile);
 	      if (result == NULL)
@@ -184,7 +147,7 @@ Goal *goal_new (PlayField *pf)
 		  td = g_new0 (TileData, 1);
 		  td->tile = g_object_ref (tile);
 		  td->position = NULL;
-		  goal->priv->index = g_slist_append (goal->priv->index, td);
+		  goal->index = g_slist_append (goal->index, td);
 		}
 	      else
 		{
@@ -205,9 +168,9 @@ Goal *goal_new (PlayField *pf)
 PlayField *goal_get_playfield (Goal *goal)
 {
   g_return_val_if_fail (IS_GOAL (goal), NULL);
-  g_object_ref (goal->priv->pf);
+  g_object_ref (goal->pf);
 
-  return goal->priv->pf;
+  return goal->pf;
 }
 
 gboolean goal_reached (Goal *goal, PlayField *pf,
@@ -224,8 +187,8 @@ gboolean goal_reached (Goal *goal, PlayField *pf,
   guint start_col;
 
   g_return_val_if_fail (IS_GOAL (goal), FALSE);
-  g_return_val_if_fail (goal->priv->index != NULL, FALSE);
-  g_return_val_if_fail (IS_PLAYFIELD (goal->priv->pf), FALSE);
+  g_return_val_if_fail (goal->index != NULL, FALSE);
+  g_return_val_if_fail (IS_PLAYFIELD (goal->pf), FALSE);
   g_return_val_if_fail (IS_PLAYFIELD (pf), FALSE);
 
   tile = playfield_get_tile (pf, row_anchor, col_anchor);
@@ -234,7 +197,7 @@ gboolean goal_reached (Goal *goal, PlayField *pf,
 
   pattern.tile = tile;
   pattern.position = NULL;
-  result = g_slist_find_custom (goal->priv->index, &pattern,
+  result = g_slist_find_custom (goal->index, &pattern,
 				(GCompareFunc) find_tile);
 
   if (result == NULL)
@@ -272,10 +235,10 @@ static gboolean compare_playfield_with_goal (Goal *goal, PlayField *pf,
   gboolean result;
 
   end_row =
-    MIN (start_row + playfield_get_n_rows (goal->priv->pf),
+    MIN (start_row + playfield_get_n_rows (goal->pf),
 	 playfield_get_n_rows (pf));
   end_col =
-    MIN (start_col + playfield_get_n_cols (goal->priv->pf),
+    MIN (start_col + playfield_get_n_cols (goal->pf),
 	 playfield_get_n_cols (pf));
   result = TRUE;
 
@@ -285,7 +248,7 @@ static gboolean compare_playfield_with_goal (Goal *goal, PlayField *pf,
       for (pf_col = start_col, goal_col = 0; pf_col < end_col && result;
 	   pf_col++, goal_col++)
 	{
-	  goal_tile = playfield_get_tile (goal->priv->pf, goal_row, goal_col);
+	  goal_tile = playfield_get_tile (goal->pf, goal_row, goal_col);
 	  pf_tile = playfield_get_tile (pf, pf_row, pf_col);
 
 	  if (goal_tile)

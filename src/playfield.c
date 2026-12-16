@@ -24,10 +24,6 @@
 Tile *get_tile (PlayField *pf, gint row, gint col);
 void set_tile (PlayField *pf, guint row, guint col, Tile *tile);
 
-static GObjectClass *parent_class = NULL;
-
-static void playfield_class_init (GObjectClass *class);
-static void playfield_init (PlayField *pf);
 static void playfield_finalize (GObject *object);
 static void
 position_parser_start_element (GMarkupParseContext  *context,
@@ -42,8 +38,10 @@ position_parser_end_element (GMarkupParseContext  *context,
                              gpointer              user_data,
                              GError              **error);
 
-struct _PlayFieldPrivate
+struct _PlayField
 {
+  GObject parent_instance;
+
   guint n_rows;
   guint n_cols;
   Tile **matrix;
@@ -56,48 +54,15 @@ typedef struct
   Tile *tile;
 } TileData;
 
-GType playfield_get_type (void)
+G_DEFINE_FINAL_TYPE (PlayField, playfield, G_TYPE_OBJECT)
+
+static void playfield_class_init (PlayFieldClass *klass)
 {
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (PlayFieldClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) playfield_class_init,
-	  NULL,			/* clas_finalize */
-	  NULL,			/* class_data */
-	  sizeof (PlayField),
-	  0,			/* n_preallocs */
-	  (GInstanceInitFunc) playfield_init,
-      };
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "PlayField", &object_info, 0);
-    }
-
-  return object_type;
-}
-
-static void playfield_class_init (GObjectClass *class)
-{
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = playfield_finalize;
+  G_OBJECT_CLASS (klass)->finalize = playfield_finalize;
 }
 
 static void playfield_init (PlayField *pf)
 {
-  PlayFieldPrivate *priv;
-
-  priv = g_new0 (PlayFieldPrivate, 1);
-  priv->n_rows = 0;
-  priv->n_cols = 0;
-  priv->matrix = NULL;
-
-  pf->priv = priv;
 }
 
 static void playfield_finalize (GObject *object)
@@ -109,20 +74,17 @@ static void playfield_finalize (GObject *object)
   g_message ("Finalize Playfield.");
 #endif
 
-  for (row = 0; row < pf->priv->n_rows; row++)
-    for (col = 0; col < pf->priv->n_cols; col++)
+  for (row = 0; row < pf->n_rows; row++)
+    for (col = 0; col < pf->n_cols; col++)
       {
 	Tile *tile = get_tile (pf, row, col);
 
 	if (tile)
 	  g_object_unref (tile);
       }
-  g_free (pf->priv->matrix);
+  g_free (pf->matrix);
 
-  g_free (pf->priv);
-  pf->priv = NULL;
-
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (playfield_parent_class)->finalize (object);
 }
 
 PlayField *playfield_new (void)
@@ -135,45 +97,39 @@ PlayField *playfield_new (void)
 
 Tile *get_tile (PlayField *pf, gint row, gint col)
 {
-  PlayFieldPrivate *priv;
 
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
 
-  priv = pf->priv;
-
-  return priv->matrix[row * priv->n_cols + col];
+  return pf->matrix[row * pf->n_cols + col];
 }
 
 void set_tile (PlayField *pf, guint row, guint col, Tile *new_tile)
 {
   Tile *tile;
-  PlayFieldPrivate *priv;
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  g_return_if_fail (row < pf->priv->n_rows || col < pf->priv->n_cols);
-
-  priv = pf->priv;
+  g_return_if_fail (row < pf->n_rows || col < pf->n_cols);
 
   tile = get_tile (pf, row, col);
 
   if (tile)
     g_object_unref (tile);
 
-  priv->matrix[row * priv->n_cols + col] = new_tile;
+  pf->matrix[row * pf->n_cols + col] = new_tile;
 }
 
 guint playfield_get_n_rows (PlayField *pf)
 {
   g_return_val_if_fail (IS_PLAYFIELD (pf), 0);
-  return pf->priv->n_rows;
+  return pf->n_rows;
 }
 
 guint playfield_get_n_cols (PlayField *pf)
 {
   g_return_val_if_fail (IS_PLAYFIELD (pf), 0);
 
-  return pf->priv->n_cols;
+  return pf->n_cols;
 }
 
 void playfield_add_row (PlayField *pf)
@@ -183,18 +139,18 @@ void playfield_add_row (PlayField *pf)
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  n_rows = pf->priv->n_rows;
-  n_cols = pf->priv->n_cols;
+  n_rows = pf->n_rows;
+  n_cols = pf->n_cols;
 
   new_matrix = g_malloc0 ((n_rows + 1) * n_cols * sizeof (Tile *));
   if (new_matrix == NULL)
     return;
 
-  memcpy (new_matrix, pf->priv->matrix, n_rows * n_cols * sizeof (Tile *));
+  memcpy (new_matrix, pf->matrix, n_rows * n_cols * sizeof (Tile *));
 
-  g_free (pf->priv->matrix);
-  pf->priv->matrix = new_matrix;
-  pf->priv->n_rows++;
+  g_free (pf->matrix);
+  pf->matrix = new_matrix;
+  pf->n_rows++;
 }
 
 void playfield_add_column (PlayField *pf)
@@ -204,18 +160,18 @@ void playfield_add_column (PlayField *pf)
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  n_rows = pf->priv->n_rows;
-  n_cols = pf->priv->n_cols;
+  n_rows = pf->n_rows;
+  n_cols = pf->n_cols;
 
   new_matrix = g_malloc0 (n_rows * (n_cols + 1) * sizeof (Tile *));
   if (new_matrix == NULL)
     return;
 
-  memcpy (new_matrix, pf->priv->matrix, n_rows * n_cols * sizeof (Tile *));
+  memcpy (new_matrix, pf->matrix, n_rows * n_cols * sizeof (Tile *));
 
-  g_free (pf->priv->matrix);
-  pf->priv->matrix = new_matrix;
-  pf->priv->n_cols++;
+  g_free (pf->matrix);
+  pf->matrix = new_matrix;
+  pf->n_cols++;
 }
 
 void playfield_set_matrix_size (PlayField *pf, guint n_rows, guint n_cols)
@@ -228,8 +184,8 @@ void playfield_set_matrix_size (PlayField *pf, guint n_rows, guint n_cols)
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  old_n_rows = pf->priv->n_rows;
-  old_n_cols = pf->priv->n_cols;
+  old_n_rows = pf->n_rows;
+  old_n_cols = pf->n_cols;
 
   if (n_rows == 0 || n_cols == 0)
     return;
@@ -254,13 +210,13 @@ void playfield_set_matrix_size (PlayField *pf, guint n_rows, guint n_cols)
     }
 
   new_matrix = g_malloc0 (n_rows * n_cols * sizeof (Tile *));
-  memcpy (new_matrix, pf->priv->matrix,
+  memcpy (new_matrix, pf->matrix,
       old_n_rows * old_n_cols * sizeof (Tile *));
 
-  g_free (pf->priv->matrix);
-  pf->priv->matrix = new_matrix;
-  pf->priv->n_rows = n_rows;
-  pf->priv->n_cols = n_cols;
+  g_free (pf->matrix);
+  pf->matrix = new_matrix;
+  pf->n_rows = n_rows;
+  pf->n_cols = n_cols;
 }
 
 PlayField *playfield_copy (PlayField *pf)
@@ -274,13 +230,13 @@ PlayField *playfield_copy (PlayField *pf)
   pf_copy = playfield_new ();
   g_assert (IS_PLAYFIELD (pf_copy));
 
-  matrix_size = pf->priv->n_rows * pf->priv->n_cols * sizeof (Tile *);
-  pf_copy->priv->matrix = g_malloc0 (matrix_size);
-  pf_copy->priv->n_rows = pf->priv->n_rows;
-  pf_copy->priv->n_cols = pf->priv->n_cols;
+  matrix_size = pf->n_rows * pf->n_cols * sizeof (Tile *);
+  pf_copy->matrix = g_malloc0 (matrix_size);
+  pf_copy->n_rows = pf->n_rows;
+  pf_copy->n_cols = pf->n_cols;
 
-  for (row = 0; row < pf->priv->n_rows; row++)
-    for (col = 0; col < pf->priv->n_cols; col++)
+  for (row = 0; row < pf->n_rows; row++)
+    for (col = 0; col < pf->n_cols; col++)
       playfield_set_tile (pf_copy, row, col, get_tile (pf, row, col));
 
   return pf_copy;
@@ -295,8 +251,8 @@ void playfield_swap_tiles (PlayField *pf, guint src_row, guint src_col,
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  n_rows = pf->priv->n_rows;
-  n_cols = pf->priv->n_cols;
+  n_rows = pf->n_rows;
+  n_cols = pf->n_cols;
 
   g_return_if_fail (src_row < n_rows && dest_row < n_cols &&
 		    src_col < n_cols && dest_col < n_cols);
@@ -323,8 +279,8 @@ Tile *playfield_clear_tile (PlayField *pf, guint row, guint col)
   Tile *tile;
 
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
-  g_return_val_if_fail (row < pf->priv->n_rows
-			&& col < pf->priv->n_cols, NULL);
+  g_return_val_if_fail (row < pf->n_rows
+			&& col < pf->n_cols, NULL);
 
   tile = get_tile (pf, row, col);
   if (tile)
@@ -342,8 +298,8 @@ void playfield_clear (PlayField *pf)
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  for (row = 0; row < pf->priv->n_rows; row++)
-    for (col = 0; col < pf->priv->n_cols; col++)
+  for (row = 0; row < pf->n_rows; row++)
+    for (col = 0; col < pf->n_cols; col++)
       set_tile (pf, row, col, NULL);
 }
 
@@ -360,9 +316,9 @@ PlayField *playfield_strip (PlayField *pf)
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
 
   /* determine the really used playfield size */
-  for (row = 0; row < pf->priv->n_rows; row++)
+  for (row = 0; row < pf->n_rows; row++)
     {
-      for (col = 0; col < pf->priv->n_cols; col++)
+      for (col = 0; col < pf->n_cols; col++)
 	{
 	  Tile *tile = get_tile (pf, row, col);
 	  if (tile != NULL)
@@ -379,7 +335,7 @@ PlayField *playfield_strip (PlayField *pf)
   n_rows = max_row - min_row + 1;
   n_cols = max_col - min_col + 1;
 
-  if (pf->priv->n_rows == n_rows && pf->priv->n_cols == n_cols)
+  if (pf->n_rows == n_rows && pf->n_cols == n_cols)
     return g_object_ref (pf);
 
   stripped_pf = playfield_new ();
@@ -402,8 +358,8 @@ Tile *playfield_get_tile (PlayField *pf, guint row, guint col)
   Tile *tile;
 
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
-  g_return_val_if_fail (row < pf->priv->n_rows
-			&& col < pf->priv->n_cols, NULL);
+  g_return_val_if_fail (row < pf->n_rows
+			&& col < pf->n_cols, NULL);
 
   tile = get_tile (pf, row, col);
   if (tile)
@@ -415,7 +371,7 @@ Tile *playfield_get_tile (PlayField *pf, guint row, guint col)
 void playfield_set_tile (PlayField *pf, guint row, guint col, Tile *tile)
 {
   g_return_if_fail (IS_PLAYFIELD (pf));
-  g_return_if_fail (row < pf->priv->n_rows && col < pf->priv->n_cols);
+  g_return_if_fail (row < pf->n_rows && col < pf->n_cols);
 
   if (tile)
     g_object_ref (tile);
@@ -425,20 +381,17 @@ void playfield_set_tile (PlayField *pf, guint row, guint col, Tile *tile)
 
 void playfield_print (PlayField *pf)
 {
-  PlayFieldPrivate *priv;
   guint row, col;
   Tile *tile;
 
   g_return_if_fail (IS_PLAYFIELD (pf));
 
-  priv = pf->priv;
+  g_print ("N_ROWS: %d\n", pf->n_rows);
+  g_print ("N_COLS: %d\n", pf->n_cols);
 
-  g_print ("N_ROWS: %d\n", priv->n_rows);
-  g_print ("N_COLS: %d\n", priv->n_cols);
-
-  for (row = 0; row < priv->n_rows; row++)
+  for (row = 0; row < pf->n_rows; row++)
     {
-      for (col = 0; col < priv->n_cols; col++)
+      for (col = 0; col < pf->n_cols; col++)
 	{
 	  tile = get_tile (pf, row, col);
 	  if (tile)
@@ -588,7 +541,6 @@ static Tile *convert_wall_tiles (Tile *tile, int tile_env[])
 PlayField *playfield_generate_environment (PlayField *pf, Theme *theme)
 {
   PlayField *env_pf;
-  PlayFieldPrivate *priv;
   guint row, col;
   gint tile_env[8];
   Tile *env_tile;
@@ -599,8 +551,6 @@ PlayField *playfield_generate_environment (PlayField *pf, Theme *theme)
   guint max_wall[2];
 
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
-
-  priv = pf->priv;
 
   if (wall_map[0].id == 0)
     setup_translation_map (wall_map);
@@ -616,9 +566,9 @@ PlayField *playfield_generate_environment (PlayField *pf, Theme *theme)
   max_wall[1] = 0;
 
   /* determine the really used playfield size */
-  for (row = 0; row < priv->n_rows; row++)
+  for (row = 0; row < pf->n_rows; row++)
     {
-      for (col = 0; col < priv->n_cols; col++)
+      for (col = 0; col < pf->n_cols; col++)
 	{
 	  create_tile_env (pf, row, col, tile_env);
 	  tile = get_tile (pf, row, col);
@@ -717,15 +667,12 @@ static Tile *convert_shadow_tiles (Tile *tile, int tile_env[])
 PlayField *playfield_generate_shadow (PlayField *pf)
 {
   PlayField *env_pf;
-  PlayFieldPrivate *priv;
   guint row, col;
   gint tile_env[8];
   Tile *env_tile;
   Tile *tile;
 
   g_return_val_if_fail (IS_PLAYFIELD (pf), NULL);
-
-  priv = pf->priv;
 
   if (!shadow_id[0])
     {
@@ -743,13 +690,13 @@ PlayField *playfield_generate_shadow (PlayField *pf)
 			     playfield_get_n_cols (pf) + 1);
 
   /* determine the really used playfield size */
-  for (row = 0; row <= priv->n_rows; row++)
+  for (row = 0; row <= pf->n_rows; row++)
     {
-      for (col = 0; col <= priv->n_cols; col++)
+      for (col = 0; col <= pf->n_cols; col++)
 	{
 	  create_tile_env (pf, row, col, tile_env);
 
-	  if (row != priv->n_rows && col != priv->n_cols)
+	  if (row != pf->n_rows && col != pf->n_cols)
 	    tile = get_tile (pf, row, col);
 	  else
 	    tile = NULL;
@@ -822,7 +769,6 @@ position_parser_end_element (GMarkupParseContext  *context,
                              GError              **error)
 {
   TileData *tile_data = user_data;
-
 
   if (!g_strcmp0 (element_name, "tile"))
   {

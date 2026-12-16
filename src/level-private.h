@@ -22,8 +22,10 @@
 
 #include "playfield.h"
 
-struct _LevelPrivate
+struct _Level
 {
+  GObject parent_instance;
+
   gchar *name;			/* name of the level */
   gchar *formula;		/* formula of the compound */
   PlayField *environment;

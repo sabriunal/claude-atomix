@@ -27,11 +27,15 @@
 #include "xml-util.h"
 #include "level-private.h"
 
-static void level_class_init (GObjectClass *class);
-static void level_init (Level *level);
 static void level_finalize (GObject *object);
 
-static GObjectClass *parent_class;
+/*=================================================================
+ 
+  Level creation, initialisation and clean up
+
+  ---------------------------------------------------------------*/
+
+G_DEFINE_FINAL_TYPE (Level, level, G_TYPE_OBJECT)
 
 /*=================================================================
  
@@ -39,85 +43,33 @@ static GObjectClass *parent_class;
 
   ---------------------------------------------------------------*/
 
-GType level_get_type (void)
+static void level_class_init (LevelClass *klass)
 {
-  static GType object_type = 0;
-
-  if (!object_type)
-    {
-      static const GTypeInfo object_info =
-	{
-	  sizeof (LevelClass),
-	  (GBaseInitFunc) NULL,
-	  (GBaseFinalizeFunc) NULL,
-	  (GClassInitFunc) level_class_init,
-	  NULL,   /* clas_finalize */
-	  NULL,   /* class_data */
-	  sizeof(Level),
-	  0,      /* n_preallocs */
-	  (GInstanceInitFunc) level_init,
-	};
-
-      object_type = g_type_register_static (G_TYPE_OBJECT,
-					    "Level",
-					    &object_info, 0);
-    }
-
-  return object_type;
-}
-
-/*=================================================================
- 
-  Level creation, initialisation and clean up
-
-  ---------------------------------------------------------------*/
-
-static void level_class_init (GObjectClass *class)
-{
-  parent_class = g_type_class_ref (G_TYPE_OBJECT);
-  class->finalize = level_finalize;
+  G_OBJECT_CLASS (klass)->finalize = level_finalize;
 }
 
 static void level_init (Level *level)
 {
-  LevelPrivate *priv;
-
-  priv = g_new0 (LevelPrivate, 1);
-
-  priv->name = NULL;
-  priv->formula = NULL;
-  priv->goal = NULL;
-  priv->environment = NULL;
-  priv->scenario = NULL;
-  priv->file_name = NULL;
-  priv->modified = FALSE;
-
-  level->priv = priv;
 }
 
 static void level_finalize (GObject *object)
 {
-  LevelPrivate *priv;
   Level* level = LEVEL (object);
-  priv = level->priv;
 
-  if (priv->name)
-    g_free (priv->name);
-  if (priv->formula)
-    g_free (priv->formula);
-  if (priv->goal)
-    g_object_unref (priv->goal);
-  if (priv->environment)
-    g_object_unref (priv->environment);
-  if (priv->scenario)
-    g_object_unref (priv->scenario);
-  if (priv->file_name)
-    g_free (priv->file_name);
+  if (level->name)
+    g_free (level->name);
+  if (level->formula)
+    g_free (level->formula);
+  if (level->goal)
+    g_object_unref (level->goal);
+  if (level->environment)
+    g_object_unref (level->environment);
+  if (level->scenario)
+    g_object_unref (level->scenario);
+  if (level->file_name)
+    g_free (level->file_name);
 
-  g_free (level->priv);
-  level->priv = NULL;
-
-  parent_class->finalize (object);
+  G_OBJECT_CLASS (level_parent_class)->finalize (object);
 }
 
 Level *level_new (void)
@@ -129,46 +81,45 @@ Level *level_new (void)
   return level;
 }
 
-
 gchar *level_get_name (Level *level)
 {
   g_return_val_if_fail (IS_LEVEL (level), NULL);
 
-  return level->priv->name;
+  return level->name;
 }
 
 gchar *level_get_formula (Level *level)
 {
   g_return_val_if_fail (IS_LEVEL (level), NULL);
 
-  return level->priv->formula;
+  return level->formula;
 }
 
 PlayField *level_get_environment (Level *level)
 {
   g_return_val_if_fail (IS_LEVEL (level), NULL);
 
-  g_object_ref (level->priv->environment);
+  g_object_ref (level->environment);
 
-  return level->priv->environment;
+  return level->environment;
 }
 
 PlayField *level_get_goal (Level *level)
 {
   g_return_val_if_fail (IS_LEVEL (level), NULL);
 
-  g_object_ref (level->priv->goal);
+  g_object_ref (level->goal);
 
-  return level->priv->goal;
+  return level->goal;
 }
 
 PlayField *level_get_scenario (Level *level)
 {
   g_return_val_if_fail (IS_LEVEL (level), NULL);
 
-  g_object_ref (level->priv->scenario);
+  g_object_ref (level->scenario);
 
-  return level->priv->scenario;
+  return level->scenario;
 }
 
 static GMarkupParser playfield_parser =
@@ -197,10 +148,10 @@ level_parser_start_element (GMarkupParseContext  *context,
   if (!g_strcmp0 (element_name, "level"))
   {
     prop_value = get_attribute_value ("_name", attribute_names, attribute_values);
-    level->priv->name = g_strdup (prop_value);
+    level->name = g_strdup (prop_value);
 
     prop_value = get_attribute_value ("formula", attribute_names, attribute_values);
-    level->priv->formula = g_strdup (prop_value); 
+    level->formula = g_strdup (prop_value); 
   } else if (!g_strcmp0 (element_name, "environment") ||
              !g_strcmp0 (element_name, "goal") ||
              !g_strcmp0 (element_name, "scenario"))
@@ -234,13 +185,13 @@ level_parser_end_element (GMarkupParseContext  *context,
     playfield = g_markup_parse_context_pop (context);
     if (!g_strcmp0 (element_name, "environment"))
     {
-      level->priv->environment = playfield;
+      level->environment = playfield;
     } else if (!g_strcmp0 (element_name, "scenario"))
     {
-      level->priv->scenario = playfield;
+      level->scenario = playfield;
     } else if (!g_strcmp0 (element_name, "goal"))
     {
-      level->priv->goal = playfield;
+      level->goal = playfield;
     }
   }
 }

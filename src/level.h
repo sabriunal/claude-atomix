@@ -20,28 +20,19 @@
 #ifndef _ATOMIX_LEVEL_H 
 #define _ATOMIX_LEVEL_H 
 
+#include <glib-object.h>
 #include "playfield.h"
 
-#define LEVEL_TYPE        (level_get_type ())
-#define LEVEL(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), LEVEL_TYPE, Level))
-#define LEVEL_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), LEVEL_TYPE, LevelClass))
-#define IS_LEVEL(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), LEVEL_TYPE))
-#define IS_LEVEL_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), LEVEL_TYPE))
-#define LEVEL_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), LEVEL_TYPE, LevelClass))
+G_BEGIN_DECLS
 
-typedef struct _LevelPrivate LevelPrivate;
-
-typedef struct  {
-	GObject parent;
-	LevelPrivate *priv;
-} Level;
+#define LEVEL_TYPE (ATOMIX_TYPE_LEVEL)
+#define ATOMIX_TYPE_LEVEL (level_get_type ())
+G_DECLARE_FINAL_TYPE (Level, level, ATOMIX, LEVEL, GObject)
+#define LEVEL(o) ATOMIX_LEVEL (o)
+#define IS_LEVEL(o) ATOMIX_IS_LEVEL (o)
 
 
-typedef struct {
-	GObjectClass parent_class;
-} LevelClass;
 
-GType level_get_type (void);
 
 gchar *level_get_name (Level *level);
 
@@ -65,4 +56,6 @@ level_parser_end_element (GMarkupParseContext  *context,
                           const gchar          *element_name,
                           gpointer              user_data,
                           GError              **error);
+G_END_DECLS
+
 #endif /* _ATOMIX_LEVEL_H */

@@ -25,14 +25,14 @@
 #define GPOINTER_TO_QUARK(p)  ((GQuark) GPOINTER_TO_INT (p))
 #define GQUARK_TO_POINTER(p)  ((gpointer) GINT_TO_POINTER (p))
 
-#define TILE_TYPE        (tile_get_type ())
-#define TILE(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), TILE_TYPE, Tile))
-#define TILE_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), TILE_TYPE, TileClass))
-#define IS_TILE(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), TILE_TYPE))
-#define IS_TILE_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), TILE_TYPE))
-#define TILE_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), TILE_TYPE, TileClass))
+G_BEGIN_DECLS
 
-typedef struct _TilePrivate TilePrivate;
+#define TILE_TYPE (ATOMIX_TYPE_TILE)
+#define ATOMIX_TYPE_TILE (tile_get_type ())
+G_DECLARE_FINAL_TYPE (Tile, tile, ATOMIX, TILE, GObject)
+#define TILE(o) ATOMIX_TILE (o)
+#define IS_TILE(o) ATOMIX_IS_TILE (o)
+#define TILE_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), TILE_TYPE, TileClass))
 
 typedef enum
 {
@@ -51,18 +51,7 @@ typedef enum
   TILE_SUB_UNDERLAY
 } TileSubType;
 
-typedef struct
-{
-  GObject parent;
-  TilePrivate *priv;
-} Tile;
 
-typedef struct
-{
-  GObjectClass parent_class;
-} TileClass;
-
-GType tile_get_type (void);
 
 Tile *tile_new (TileType type);
 
@@ -103,5 +92,7 @@ tile_parser_end_element (GMarkupParseContext  *context,
                          const gchar          *element_name,
                          gpointer              user_data,
                          GError              **error);
+
+G_END_DECLS
 
 #endif /* _TILE_H */

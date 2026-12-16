@@ -22,27 +22,15 @@
 #include <glib-object.h>
 #include "level.h"
 
-#define LEVEL_MANAGER_TYPE        (level_manager_get_type ())
-#define LEVEL_MANAGER(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), LEVEL_MANAGER_TYPE, LevelManager))
-#define LEVEL_MANAGER_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), LEVEL_MANAGER_TYPE, LevelManager))
-#define IS_LEVEL_MANAGER(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), LEVEL_MANAGER_TYPE))
-#define IS_LEVEL_MANAGER_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), LEVEL_MANAGER_TYPE))
-#define LEVEL_MANAGER_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), LEVEL_MANAGER_TYPE, LevelManagerClass))
+G_BEGIN_DECLS
 
-typedef struct _LevelManagerPrivate LevelManagerPrivate;
+#define LEVEL_MANAGER_TYPE (ATOMIX_TYPE_LEVEL_MANAGER)
+#define ATOMIX_TYPE_LEVEL_MANAGER (level_manager_get_type ())
+G_DECLARE_FINAL_TYPE (LevelManager, level_manager, ATOMIX, LEVEL_MANAGER, GObject)
+#define LEVEL_MANAGER(o) ATOMIX_LEVEL_MANAGER (o)
+#define IS_LEVEL_MANAGER(o) ATOMIX_IS_LEVEL_MANAGER (o)
 
-typedef struct
-{
-  GObject parent;
-  LevelManagerPrivate *priv;
-} LevelManager;
 
-typedef struct
-{
-  GObjectClass parent_class;
-} LevelManagerClass;
-
-GType level_manager_get_type (void);
 
 LevelManager *level_manager_new (void);
 
@@ -60,5 +48,7 @@ guint level_manager_get_n_levels (LevelManager * lm);
 Level *level_manager_get_level (LevelManager * lm, guint index);
 
 gint level_manager_get_level_index (LevelManager * lm, Level * level);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_LEVEL_MANAGER_H_ */

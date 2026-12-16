@@ -23,28 +23,16 @@
 #include <glib-object.h>
 #include "playfield.h"
 
-#define GOAL_TYPE        (goal_get_type ())
-#define GOAL(o)          (G_TYPE_CHECK_INSTANCE_CAST ((o), GOAL_TYPE, Goal))
-#define GOAL_CLASS(k)    (G_TYPE_CHECK_CLASS_CAST((k), GOAL_TYPE, GoalClass))
-#define IS_GOAL(o)       (G_TYPE_CHECK_INSTANCE_TYPE ((o), GOAL_TYPE))
-#define IS_GOAL_CLASS(k) (G_TYPE_CHECK_CLASS_TYPE ((k), GOAL_TYPE))
-#define GOAL_GET_CLASS(o)(G_TYPE_INSTANCE_GET_CLASS ((o), GOAL_TYPE, GoalClass))
+G_BEGIN_DECLS
+
+#define GOAL_TYPE (ATOMIX_TYPE_GOAL)
+#define ATOMIX_TYPE_GOAL (goal_get_type ())
+G_DECLARE_FINAL_TYPE (Goal, goal, ATOMIX, GOAL, GObject)
+#define GOAL(o) ATOMIX_GOAL (o)
+#define IS_GOAL(o) ATOMIX_IS_GOAL (o)
 
 
-typedef struct _GoalPrivate GoalPrivate;
 
-typedef struct
-{
-  GObject parent;
-  GoalPrivate *priv;
-} Goal;
-
-typedef struct
-{
-  GObjectClass parent_class;
-} GoalClass;
-
-GType goal_get_type (void);
 
 Goal *goal_new (PlayField * pf);
 
@@ -54,5 +42,7 @@ gboolean goal_reached (Goal * goal, PlayField * pf,
 		       guint row_anchor, guint col_anchor);
 
 void goal_print (Goal * goal);
+
+G_END_DECLS
 
 #endif /* _ATOMIX_GOAL_H_ */
