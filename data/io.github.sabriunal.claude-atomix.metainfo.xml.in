@@ -21,6 +21,12 @@
       This is an unofficial GTK 4 and libadwaita port of GNOME Atomix.
     </p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/sabriunal/claude-atomix/gtk4-port/data/screenshot.png</image>
+      <caption>Building a molecule of methanol</caption>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">io.github.sabriunal.claude-atomix.desktop</launchable>
   <developer id="io.github.sabriunal">
     <name translate="no">Sabri Ünal</name>
@@ -34,7 +40,7 @@
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
   <requires>
-    <display_length compare="ge">360</display_length>
+    <display_length compare="ge">500</display_length>
   </requires>
   <supports>
     <control>pointing</control>
@@ -50,6 +56,14 @@
           <li>Scores dialog from libgnome-games-support 3</li>
           <li>A “Paused” label covers the playfield while the game is paused</li>
           <li>New application icon</li>
+          <li>Sharp tiles drawn as SVG, and a board that grows with the window</li>
+          <li>A dark theme that follows the system style</li>
+          <li>Fullscreen mode, with a header bar that shows at the top edge</li>
+          <li>Smoother atom moves</li>
+          <li>Any level can be chosen and played for practice</li>
+          <li>The game in progress is saved and can be continued later</li>
+          <li>A notification tells how long a level took and the points earned</li>
+          <li>The time a level takes counts for the score on every level</li>
         </ul>
       </description>
     </release>
