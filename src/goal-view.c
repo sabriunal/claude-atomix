@@ -61,19 +61,14 @@ void goal_view_free (GoalView *view)
 
 static void create_small_item (GoalView *view, gdouble x, gdouble y, Tile *tile)
 {
-  GdkPixbuf *pixbuf;
   GdkTexture *texture;
   GtkWidget *item;
   gint tile_width, tile_height;
 
   theme_get_tile_size (view->theme, &tile_width, &tile_height);
-  pixbuf = theme_get_tile_image (view->theme, tile);
-  g_return_if_fail (pixbuf != NULL);
-
-  texture = create_texture_from_pixbuf (pixbuf);
+  texture = theme_get_tile_texture (view->theme, tile);
   item = create_picture_from_texture (texture, (gint) round (tile_width * SCALE_FACTOR));
   g_object_unref (texture);
-  g_object_unref (pixbuf);
 
   view->items = g_slist_prepend (view->items, item);
   gtk_fixed_put (view->fixed, item, x, y);

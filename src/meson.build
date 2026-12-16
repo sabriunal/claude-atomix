@@ -37,7 +37,6 @@ app_dependencies = [
     adw_dep,
     glib_dep,
     gee_dep,
-    gdk_pixbuf_dep,
     rsvg_dep,
     libgnome_games_support_dep,
     libm_dep,

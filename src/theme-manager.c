@@ -72,7 +72,7 @@ theme_parser_start_element (GMarkupParseContext  *context,
     theme->name = g_strdup (prop_value);
   } else if (!g_strcmp0 (element_name, "icon")) {
     gchar *src;
-    GdkPixbuf *pixbuf;
+    cairo_surface_t *image;
     gint alpha = 255;
 
     src = resolve_image (theme, get_attribute_value ("src", attribute_names, attribute_values));
@@ -83,11 +83,12 @@ theme_parser_start_element (GMarkupParseContext  *context,
       alpha = CLAMP (atoi (prop_value), 0, 255);
 
     if (theme->tile_width == 0) {
-      pixbuf = theme_load_image_file (src, 0, 0);
-      if (pixbuf != NULL) {
-        theme->tile_width = gdk_pixbuf_get_width (pixbuf);
-        theme->tile_height = gdk_pixbuf_get_height (pixbuf);
-        g_object_unref (pixbuf);
+      /* the first image gives the size of the tiles */
+      image = theme_load_image_file (src, 0, 0);
+      if (image != NULL) {
+        theme->tile_width = cairo_image_surface_get_width (image);
+        theme->tile_height = cairo_image_surface_get_height (image);
+        cairo_surface_destroy (image);
       }
     }
 

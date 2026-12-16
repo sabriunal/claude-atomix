@@ -46,10 +46,10 @@ static void on_arrow_pressed (GtkGestureClick *gesture,
   }
 }
 
-static GtkWidget *create_arrow (AtomixBoard *board, GdkPixbuf *pixbuf, ItemDirection direction)
+static GtkWidget *create_arrow (AtomixBoard *board, GdkTexture *texture, ItemDirection direction)
 {
   GtkGesture *click;
-  GtkWidget *arrow = create_picture_from_pixbuf (pixbuf);
+  GtkWidget *arrow = create_picture_from_theme_texture (texture);
 
   g_object_set_data (G_OBJECT (arrow), "direction", GINT_TO_POINTER (direction));
 
@@ -61,19 +61,18 @@ static GtkWidget *create_arrow (AtomixBoard *board, GdkPixbuf *pixbuf, ItemDirec
 
   board->selector.arrows = g_slist_prepend (board->selector.arrows, arrow);
   gtk_fixed_put (board->canvas, arrow, 0, 0);
-  g_object_unref (pixbuf);
   return arrow;
 }
 
 void board_selector_create (AtomixBoard *board)
 {
   SelectorData *data = &board->selector;
-  GdkPixbuf *pixbuf;
-  GdkPixbuf *sel_arrows[4];
+  GdkTexture *texture;
+  GdkTexture *sel_arrows[4];
 
-  pixbuf = theme_get_selector_image (board->theme);
-  g_return_if_fail (pixbuf != NULL);
-  theme_get_selector_arrow_images (board->theme, &sel_arrows[0]);
+  texture = theme_get_selector_texture (board->theme);
+  g_return_if_fail (texture != NULL);
+  theme_get_selector_arrow_textures (board->theme, sel_arrows);
 
   data->row = 0;
   data->col = 0;
@@ -81,11 +80,10 @@ void board_selector_create (AtomixBoard *board)
   data->selected = FALSE;
   data->mouse_steering = FALSE;
 
-  data->selector = create_picture_from_pixbuf (pixbuf);
+  data->selector = create_picture_from_theme_texture (texture);
   gtk_widget_set_can_target (data->selector, FALSE);
   gtk_widget_set_visible (data->selector, FALSE);
   gtk_fixed_put (board->canvas, data->selector, 0, 0);
-  g_object_unref (pixbuf);
 
   data->arrow_top = create_arrow (board, sel_arrows[0], UP);
   data->arrow_right = create_arrow (board, sel_arrows[1], RIGHT);

@@ -21,7 +21,6 @@ itsdir = meson.project_source_root() / 'data'
 
 gtk_dep = dependency('gtk4', version: '>= 4.18')
 adw_dep = dependency('libadwaita-1', version: '>= 1.8')
-gdk_pixbuf_dep = dependency('gdk-pixbuf-2.0', version: '>= 2.0.5')
 rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52')
 glib_dep = dependency('glib-2.0', version: '>= 2.80')
 gee_dep = dependency('gee-0.8', version: '>= 0.14.0')

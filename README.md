@@ -62,7 +62,7 @@ With Flatpak:
     flatpak run org.flatpak.Builder --user --install --force-clean build-dir io.github.sabriunal.claude-atomix.yaml
     flatpak run io.github.sabriunal.claude-atomix
 
-With Meson (requires GTK ≥ 4.18, libadwaita ≥ 1.8, gdk-pixbuf,
+With Meson (requires GTK ≥ 4.18, libadwaita ≥ 1.8,
 librsvg ≥ 2.52, libgee and Vala; libgnome-games-support is bundled as a
 subproject):
 

@@ -21,7 +21,6 @@
 #define _ATOMIX_THEME_H_
 
 #include <glib-object.h>
-#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gdk/gdk.h>
 #include "tile.h"
 
@@ -44,14 +43,13 @@ G_DECLARE_FINAL_TYPE (Theme, theme, ATOMIX, THEME, GObject)
  * ThemeManager to get an Theme object.
  */
 
-GdkPixbuf *theme_get_tile_image (Theme * theme, Tile * tile);
+GdkTexture *theme_get_tile_texture (Theme * theme, Tile * tile);
 
 GdkRGBA *theme_get_background_color (Theme * theme);
 
-GdkPixbuf *theme_get_selector_image (Theme * theme);
+GdkTexture *theme_get_selector_texture (Theme * theme);
 
-void theme_get_selector_arrow_images (Theme * theme,
-				      GdkPixbuf ** arrow_images);
+void theme_get_selector_arrow_textures (Theme * theme, GdkTexture ** arrows);
 
 void theme_get_tile_size (Theme * theme, gint * width, gint * height);
 gchar *theme_get_name (Theme * theme);

@@ -192,7 +192,6 @@ static void create_background_floor (AtomixBoard *board)
   int row, col;
   Tile *tile;
   int tile_width, tile_height;
-  GdkPixbuf *pixbuf;
   GdkTexture *texture;
   GtkWidget *item;
 
@@ -200,10 +199,8 @@ static void create_background_floor (AtomixBoard *board)
 
   tile = tile_new (TILE_TYPE_FLOOR);
   tile_set_base_id (tile, g_quark_from_static_string ("floor"));
-  pixbuf = theme_get_tile_image (board->theme, tile);
-
   /* all the floor tiles share one texture */
-  texture = create_texture_from_pixbuf (pixbuf);
+  texture = theme_get_tile_texture (board->theme, tile);
 
   for (row = 0; row < BGR_FLOOR_ROWS; row++)
     for (col = 0; col < BGR_FLOOR_COLS; col++) {
@@ -214,7 +211,6 @@ static void create_background_floor (AtomixBoard *board)
     }
 
   g_object_unref (texture);
-  g_object_unref (pixbuf);
   g_object_unref (tile);
 }
 
@@ -247,13 +243,8 @@ void atomix_board_set_theme (AtomixBoard *board, Theme *theme)
       texture = g_hash_table_lookup (textures, tile);
       if (texture == NULL)
         {
-          GdkPixbuf *pixbuf = theme_get_tile_image (board->theme, tile);
-
-          if (pixbuf == NULL)
-            continue;
-          texture = create_texture_from_pixbuf (pixbuf);
+          texture = theme_get_tile_texture (board->theme, tile);
           g_hash_table_insert (textures, tile, texture);
-          g_object_unref (pixbuf);
         }
 
       gtk_image_set_from_paintable (GTK_IMAGE (child), GDK_PAINTABLE (texture));
@@ -264,12 +255,9 @@ void atomix_board_set_theme (AtomixBoard *board, Theme *theme)
 
 static GtkWidget *create_tile (AtomixBoard *board, double x, double y, Tile *tile)
 {
-  GdkPixbuf *pixbuf;
   GtkWidget *item;
 
-  pixbuf = theme_get_tile_image (board->theme, tile);
-  item = create_picture_from_pixbuf (pixbuf);
-  g_object_unref (pixbuf);
+  item = create_picture_from_theme_texture (theme_get_tile_texture (board->theme, tile));
 
   if (tile_get_tile_type (tile) == TILE_TYPE_ATOM) {
     GtkGesture *click = gtk_gesture_click_new ();
